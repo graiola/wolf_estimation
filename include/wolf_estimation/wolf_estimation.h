@@ -1,0 +1,108 @@
+/*
+ * Copyright (C) 2022 multidof
+ * Author: Gennaro Raiola, Enrico Mingo Hoffman
+ * email:  gennaro.raiola@gmail.com
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with this program. If not, see <http://www.gnu.org/licenses/>
+*/
+
+#ifndef WOLF_ESTIMATION_H
+#define WOLF_ESTIMATION_H
+
+// OpenSoT
+#include <OpenSoT/utils/AutoStack.h>
+#include <OpenSoT/solvers/iHQP.h>
+#include <OpenSoT/utils/InverseDynamics.h>
+#include <OpenSoT/utils/Affine.h>
+#include <OpenSoT/constraints/TaskToConstraint.h>
+#include <OpenSoT/tasks/velocity/Cartesian.h>
+#include <OpenSoT/tasks/floating_base/Contact.h>
+#include <OpenSoT/tasks/velocity/Postural.h>
+
+// XBot
+#include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
+
+namespace wolf_estimation
+{
+
+class BaseEstimator
+{
+
+public:
+
+  const std::string CLASS_NAME = "BaseEstimator";
+
+  /**
+   * @brief Shared pointer to BaseEstimator
+   */
+  typedef std::shared_ptr<BaseEstimator> Ptr;
+
+  /**
+   * @brief Shared pointer to const BaseEstimator
+   */
+  typedef std::shared_ptr<const BaseEstimator> ConstPtr;
+
+  BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
+
+  void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
+
+  void update(const double& dt);
+
+  void setImuOrientation(const Eigen::Quaterniond& imu_quat);
+
+  void setMeasuredJointPosition(const Eigen::VectorXd& q_meas);
+
+  void setMeasuredJointVelocity(const Eigen::VectorXd& qdot_meas);
+
+  void setMeasuredContactForces(const std::vector<Eigen::Vector3d>& contact_forces);
+
+  const Eigen::Affine3d& getEstimatedBasePose() const;
+
+  const Eigen::Vector6d& getEstimatedBaseTwist() const;
+
+private:
+
+  void createSolver(const std::vector<std::string> &contact_names, const std::string &imu_name);
+
+  bool initialized_;
+
+  XBot::ModelInterface::Ptr robot_;
+
+  OpenSoT::AutoStack::Ptr stack_;
+  std::unique_ptr<OpenSoT::solvers::iHQP> solver_;
+  std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> contact_tasks_;
+  OpenSoT::tasks::velocity::Postural::Ptr postural_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr imu_task_;
+
+  unsigned int n_joints_;
+  Eigen::VectorXd q_meas_;
+  Eigen::VectorXd qdot_meas_;
+  Eigen::VectorXd q_;
+  Eigen::VectorXd qdot_;
+  Eigen::Affine3d base_pose_;
+  Eigen::Vector6d base_twist_;
+
+  Eigen::Affine3d imu_pose_;
+  Eigen::Quaterniond imu_quat_;
+
+  std::vector<Eigen::Vector3d> contact_forces_;
+
+  std::vector<std::string> contact_names_;
+  std::string imu_name_;
+
+};
+
+} // namespace
+
+#endif

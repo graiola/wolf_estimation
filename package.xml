@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>wolf_estimation</name>
+  <version>0.0.1</version>
+  <description>Floating base estimation for WoLF</description>
+  <maintainer email="gennaro.raiola@gmail.com">graiola</maintainer>
+  <author>Gennaro Raiola</author>
+
+  <license>GNU General Public License v3.0</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>roscpp</depend>
+
+</package>
