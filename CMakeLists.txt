@@ -19,16 +19,15 @@ else()
 endif()
 
 # ROS
-find_package(catkin REQUIRED COMPONENTS roscpp)
+find_package(catkin REQUIRED COMPONENTS roscpp wolf_msgs message_filters)
 # ADVR Packages
 find_package(OpenSoT REQUIRED)
 find_package(XBotInterface REQUIRED)
 find_package(ModelInterfaceRBDL REQUIRED)
 
-
 catkin_package(
-  LIBRARIES wolf_estimation
-  CATKIN_DEPENDS
+  LIBRARIES
+  CATKIN_DEPENDS wolf_msgs
   INCLUDE_DIRS)
 
 include_directories(
@@ -40,8 +39,11 @@ include_directories(
 
 ## Libraries
 add_library(wolf_estimation src/wolf_estimation.cpp)
-target_link_libraries(wolf_estimation ${catkin_LIBRARIES} ${OpenSoT_LIBRARIES}
-    ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES} )
+target_link_libraries(wolf_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+
+## Binaries
+add_executable(wolf_estimation_node src/wolf_estimation_node.cpp)
+target_link_libraries(wolf_estimation_node wolf_estimation ${catkin_LIBRARIES})
 
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
@@ -50,7 +52,7 @@ install(DIRECTORY launch/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/launch
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS wolf_estimation
+install(TARGETS wolf_estimation wolf_estimation_node
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

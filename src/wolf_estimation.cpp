@@ -52,18 +52,22 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   qdot_meas_.resize(n_joints_);
   q_.resize(n_joints_);
   qdot_.resize(n_joints_);
-  contact_forces_.resize(contact_names.size());
 
-  // reset
+  // Reset
   q_meas_.setZero();
   qdot_meas_.setZero();
   q_.setZero();
   qdot_.setZero();
   base_pose_.setIdentity();
   base_twist_.setZero();
+  for(unsigned int i = 0; i<contact_names.size(); i++)
+    contact_forces_[contact_names[i]].setZero();
   initialized_ = false;
   contact_names_ = contact_names;
   imu_name_ = imu_name;
+
+  // Create the solver
+  createSolver(contact_names_,imu_name_);
 }
 
 void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
@@ -102,8 +106,8 @@ void BaseEstimator::update(const double &dt)
     postural_->setReference(q_meas_,qdot_meas_);
 
     // set contact state
-    for(unsigned int i=0; i<contact_forces_.size(); i++)
-      contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[i].norm());
+    for(unsigned int i=0; i<contact_names_.size(); i++)
+      contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
 
     // Update robot's joint states
     robot_->setJointPosition(q_);
@@ -126,7 +130,7 @@ void BaseEstimator::update(const double &dt)
   }
 }
 
-void BaseEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
+void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)
 {
   imu_quat_ = imu_quat;
 }
@@ -147,12 +151,9 @@ void BaseEstimator::setMeasuredJointVelocity(const Eigen::VectorXd &qdot_meas)
     std::cout << CLASS_NAME << " qdot_meas has a wrong size!" << std::endl;
 }
 
-void BaseEstimator::setMeasuredContactForces(const std::vector<Eigen::Vector3d> &contact_forces)
+void BaseEstimator::setMeasuredContactForces(const contact_forces_t &contact_forces)
 {
-  if(contact_forces.size() == contact_forces_.size())
-    contact_forces_ = contact_forces;
-  else
-    std::cout << CLASS_NAME << " contact_forces has a wrong size!" << std::endl;
+  contact_forces_ = contact_forces;
 }
 
 const Eigen::Affine3d &BaseEstimator::getEstimatedBasePose() const
@@ -206,6 +207,21 @@ void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, 
   // create the solver
   solver_ = std::make_unique<OpenSoT::solvers::iHQP>(stack_->getStack(),stack_->getBounds(),1e6); // FIXME EXPORT
   solver_->setSolverID(CLASS_NAME);
+}
+
+bool BaseEstimator::isInitialized() const
+{
+  return initialized_;
+}
+
+unsigned int wolf_estimation::BaseEstimator::getNumberOfJoints() const
+{
+  return n_joints_;
+}
+
+void wolf_estimation::BaseEstimator::setMeasuredContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
+{
+  contact_forces_[contact_name] = contact_force;
 }
 
 } // namespace

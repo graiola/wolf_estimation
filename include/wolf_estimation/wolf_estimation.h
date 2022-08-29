@@ -53,23 +53,31 @@ public:
    */
   typedef std::shared_ptr<const BaseEstimator> ConstPtr;
 
+  typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
+
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
 
   void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
 
   void update(const double& dt);
 
-  void setImuOrientation(const Eigen::Quaterniond& imu_quat);
+  void setMeasuredImuOrientation(const Eigen::Quaterniond& imu_quat);
 
   void setMeasuredJointPosition(const Eigen::VectorXd& q_meas);
 
   void setMeasuredJointVelocity(const Eigen::VectorXd& qdot_meas);
 
-  void setMeasuredContactForces(const std::vector<Eigen::Vector3d>& contact_forces);
+  void setMeasuredContactForces(const contact_forces_t& contact_forces);
+
+  void setMeasuredContactForce(const std::string& contact_name, const Eigen::Vector3d& contact_force);
 
   const Eigen::Affine3d& getEstimatedBasePose() const;
 
   const Eigen::Vector6d& getEstimatedBaseTwist() const;
+
+   bool isInitialized() const;
+
+   unsigned int getNumberOfJoints() const;
 
 private:
 
@@ -96,8 +104,7 @@ private:
   Eigen::Affine3d imu_pose_;
   Eigen::Quaterniond imu_quat_;
 
-  std::vector<Eigen::Vector3d> contact_forces_;
-
+  contact_forces_t contact_forces_;
   std::vector<std::string> contact_names_;
   std::string imu_name_;
 
