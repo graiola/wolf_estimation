@@ -32,15 +32,15 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   XBot::ConfigOptions opt;
   if(!opt.set_urdf(robot_urdf))
   {
-      throw std::runtime_error("Can not load urdf!");
+    throw std::runtime_error("Can not load urdf!");
   }
   if(!opt.set_srdf(robot_srdf))
   {
-      throw std::runtime_error("Can not load srdf!");
+    throw std::runtime_error("Can not load srdf!");
   }
   if(!opt.generate_jidmap())
   {
-      throw std::runtime_error("Unable to load jidmap");
+    throw std::runtime_error("Unable to load jidmap");
   }
   opt.set_parameter("is_model_floating_base", true);
   std::string model_type = "RBDL";
@@ -128,6 +128,8 @@ void BaseEstimator::update(const double &dt)
     else
       std::cout << CLASS_NAME << " Can not solve!" << std::endl;
   }
+  else
+    std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
 }
 
 void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)

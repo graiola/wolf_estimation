@@ -21,8 +21,11 @@
 #include <ros/ros.h>
 #include <sensor_msgs/JointState.h>
 #include <sensor_msgs/Imu.h>
+#include <nav_msgs/Odometry.h>
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>
+#include <tf2/transform_datatypes.h>
+#include <tf2_eigen/tf2_eigen.h>
 
 // WoLF msgs
 #include <wolf_msgs/ContactForces.h>
@@ -34,8 +37,9 @@
 #define FLOATING_BASE_DOFS 6
 
 static std::shared_ptr<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces>> _state_sub;
-static double _t = 0.0;
-static double _t_prev = 0.0;
+static ros::Publisher _odom_pub;
+static ros::Time _t;
+static ros::Time _t_prev;
 
 static wolf_estimation::BaseEstimator::Ptr _estimator;
 
@@ -45,6 +49,9 @@ static Eigen::Quaterniond _imu_quat;
 static Eigen::Vector6d _imu_vel_ref;
 static Eigen::Vector3d _contact_force;
 static Eigen::Affine3d _base_pose;
+static Eigen::Vector6d _base_twist;
+
+static nav_msgs::Odometry _odom_msg;
 
 // TODO:
 // initialize the pose with the odom from the tracking camera if available
@@ -60,48 +67,65 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
             const wolf_msgs::ContactForces::ConstPtr& cf_msg)
 {
 
-  _t = ros::Time::now().toSec();
+  _t = ros::Time::now();
 
-  double dt = _t - _t_prev;
+  double dt = _t.toSec() - _t_prev.toSec();
 
-  // Get the measured q and qdot
-  for(unsigned int i =0;i<joints_msg->name.size();i++)
+  if(dt > 0.0)
   {
-    _q_meas(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
-    _qdot_meas(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
+    // Get the measured q and qdot
+    for(unsigned int i =0;i<joints_msg->name.size();i++)
+    {
+      _q_meas(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
+      _qdot_meas(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
+    }
+
+    // Initialize
+    if(!_estimator->isInitialized())
+      _estimator->init(_q_meas,_qdot_meas);
+
+    // Set imu orientation
+    _imu_quat.w() = imu_msg->orientation.w;
+    _imu_quat.x() = imu_msg->orientation.x;
+    _imu_quat.y() = imu_msg->orientation.y;
+    _imu_quat.z() = imu_msg->orientation.z;
+    _estimator->setMeasuredImuOrientation(_imu_quat);
+
+    // Set joint state
+    _estimator->setMeasuredJointPosition(_q_meas);
+    _estimator->setMeasuredJointVelocity(_qdot_meas);
+
+    // Set contact state
+    for(unsigned int i=0; i<cf_msg->name.size(); i++)
+    {
+      _contact_force.x() = cf_msg->contact_forces[i].force.x;
+      _contact_force.y() = cf_msg->contact_forces[i].force.y;
+      _contact_force.z() = cf_msg->contact_forces[i].force.z;
+      _estimator->setMeasuredContactForce(cf_msg->name[i],_contact_force);
+    }
+
+    // Update estimator
+    _estimator->update(dt);
+
+    // Get estimated pose
+    _base_pose = _estimator->getEstimatedBasePose();
+    _base_twist = _estimator->getEstimatedBaseTwist();
+
+    // Publish odometry
+    // The nav_msgs/Odometry message stores an estimate of the position and velocity of a robot in free space:
+    // This represents an estimate of a position and velocity in free space.
+    // The pose in this message should be specified in the coordinate frame given by header.frame_id (in our case odom)
+    // The twist in this message should be specified in the coordinate frame given by the child_frame_id (in our case the basefootprint)
+    _odom_msg.header.seq              ++;
+    _odom_msg.header.stamp            = _t;
+    _odom_msg.header.frame_id         = "world"; // FIXME
+    _odom_msg.child_frame_id          = "basefootprint"; // FIXME
+    _odom_msg.pose.pose               = tf2::toMsg(_base_pose);
+    _odom_msg.twist.twist             = tf2::toMsg(_base_twist);
+    //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);
+    //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance);
+    _odom_pub.publish(_odom_msg);
   }
-
-  // Initialize
-  if(!_estimator->isInitialized())
-    _estimator->init(_q_meas,_qdot_meas);
-
-  // Set imu orientation
-  _imu_quat.w() = imu_msg->orientation.w;
-  _imu_quat.x() = imu_msg->orientation.x;
-  _imu_quat.y() = imu_msg->orientation.y;
-  _imu_quat.z() = imu_msg->orientation.z;
-  _estimator->setMeasuredImuOrientation(_imu_quat);
-
-  // Set joint state
-  _estimator->setMeasuredJointPosition(_q_meas);
-  _estimator->setMeasuredJointVelocity(_qdot_meas);
-
-  // Set contact state
-  for(unsigned int i=0; i<cf_msg->name.size(); i++)
-  {
-    _contact_force.x() = cf_msg->contact_forces[i].force.x;
-    _contact_force.y() = cf_msg->contact_forces[i].force.y;
-    _contact_force.z() = cf_msg->contact_forces[i].force.z;
-    _estimator->setMeasuredContactForce(cf_msg->name[i],_contact_force);
-  }
-
-  // Update estimator
-  _estimator->update(dt);
-
-  // Get estimated pose
-  _base_pose = _estimator->getEstimatedBasePose();
-
-  std::cout << _base_pose.translation().transpose() << std::endl;
 
   _t_prev = _t;
 }
@@ -130,6 +154,10 @@ int main(int argc, char **argv)
   _q_meas.resize(_estimator->getNumberOfJoints());
   _qdot_meas.resize(_estimator->getNumberOfJoints());
 
+  _q_meas.setZero();
+  _qdot_meas.setZero();
+  _t = _t_prev = ros::Time::now();
+
   message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub;
   message_filters::Subscriber<sensor_msgs::Imu> imu_sub;
   message_filters::Subscriber<wolf_msgs::ContactForces> cf_sub;
@@ -137,6 +165,8 @@ int main(int argc, char **argv)
   std::string joint_states_topic = "/spot/joint_states"; // FIXME
   std::string imu_topic = "/spot/trunk_imu/data"; // FIXME
   std::string contact_forces_topic = "/spot/wolf_controller/contact_forces"; // FIXME
+
+  _odom_pub = root_nh.advertise<nav_msgs::Odometry>("/spot/wolf_estimation/odom",QUEUE_SIZE); // FIXME
 
   joint_state_sub.subscribe(root_nh,joint_states_topic,QUEUE_SIZE);
   imu_sub.subscribe(root_nh,imu_topic,QUEUE_SIZE);
