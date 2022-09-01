@@ -27,7 +27,6 @@ namespace wolf_estimation
 
 BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name)
 {
-
   // Create the ModelInterface from XBot
   XBot::ConfigOptions opt;
   if(!opt.set_urdf(robot_urdf))
@@ -61,7 +60,10 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   base_pose_.setIdentity();
   base_twist_.setZero();
   for(unsigned int i = 0; i<contact_names.size(); i++)
+  {
     contact_forces_[contact_names[i]].setZero();
+    contact_status_[contact_names[i]] = true; // We assume the robot starts with feet on the ground
+  }
   initialized_ = false;
   contact_names_ = contact_names;
   imu_name_ = imu_name;
@@ -107,7 +109,10 @@ void BaseEstimator::update(const double &dt)
 
     // set contact state
     for(unsigned int i=0; i<contact_names_.size(); i++)
+    {
+      contact_tasks_[contact_names_[i]]->setActive(contact_status_[contact_names_[i]]);
       contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
+    }
 
     // Update robot's joint states
     robot_->setJointPosition(q_);
@@ -211,6 +216,24 @@ void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, 
   solver_->setSolverID(CLASS_NAME);
 }
 
+double BaseEstimator::estimateHeight()
+{
+  // Estimate z using the foot heights
+  double estimated_z = 0.0;
+  int feet_in_stance = 0;
+  for(unsigned int i = 0; i<contact_names_.size(); i++)
+  {
+    if(contact_status_[contact_names_[i]])
+    {
+      robot_->getPose(contact_names_[i],base_name_,tmp_affine3d_);
+      feet_in_stance++;
+      estimated_z += tmp_affine3d_.translation().z();
+    }
+  }
+  estimated_z /= feet_in_stance;
+  return estimated_z;
+}
+
 bool BaseEstimator::isInitialized() const
 {
   return initialized_;
@@ -224,6 +247,16 @@ unsigned int wolf_estimation::BaseEstimator::getNumberOfJoints() const
 void wolf_estimation::BaseEstimator::setMeasuredContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
 {
   contact_forces_[contact_name] = contact_force;
+}
+
+void BaseEstimator::setContactStatus(const BaseEstimator::contact_status_t &contact_status)
+{
+  contact_status_ = contact_status;
+}
+
+void BaseEstimator::setContactStatus(const string &contact_name, const bool &contact_status)
+{
+  contact_status_[contact_name] = contact_status;
 }
 
 } // namespace

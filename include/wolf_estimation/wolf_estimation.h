@@ -33,8 +33,49 @@
 // XBot
 #include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
 
+// Std
+#include <math.h>
+
 namespace wolf_estimation
 {
+
+template<class T>
+class Welford
+{
+public:
+  void add_value(T x) {
+    n++;
+    T delta = x - m;
+    m += delta / T(n);
+    T delta2 = x - m;
+    ss += delta * delta2;
+  }
+
+  T mean()
+  {
+    return m;
+  }
+
+  T var()
+  {
+    // Unbiased estimate.
+    return ss / T(n - 1);
+  }
+
+  T sd()
+  {
+    // Standard deviation
+    return sqrt(ss / T(n - 1));
+  }
+
+private:
+  // Mean.
+  T m = 0;
+  // Sum-of-squares.
+  T ss = 0;
+  // N.
+  T n = 0;
+};
 
 class BaseEstimator
 {
@@ -54,6 +95,7 @@ public:
   typedef std::shared_ptr<const BaseEstimator> ConstPtr;
 
   typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
+  typedef std::map<std::string,bool> contact_status_t;
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
 
@@ -71,17 +113,22 @@ public:
 
   void setMeasuredContactForce(const std::string& contact_name, const Eigen::Vector3d& contact_force);
 
+  void setContactStatus(const contact_status_t& contact_status);
+
+  void setContactStatus(const std::string& contact_name, const bool& contact_status);
+
   const Eigen::Affine3d& getEstimatedBasePose() const;
 
   const Eigen::Vector6d& getEstimatedBaseTwist() const;
 
-   bool isInitialized() const;
+  bool isInitialized() const;
 
-   unsigned int getNumberOfJoints() const;
+  unsigned int getNumberOfJoints() const;
 
 private:
 
   void createSolver(const std::vector<std::string> &contact_names, const std::string &imu_name);
+  double estimateHeight();
 
   bool initialized_;
 
@@ -105,8 +152,14 @@ private:
   Eigen::Quaterniond imu_quat_;
 
   contact_forces_t contact_forces_;
+  contact_status_t contact_status_;
   std::vector<std::string> contact_names_;
   std::string imu_name_;
+  std::string base_name_;
+
+  Eigen::Vector3d tmp_vector3d_;
+  Eigen::Affine3d tmp_affine3d_;
+
 
 };
 

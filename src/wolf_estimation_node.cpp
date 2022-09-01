@@ -102,6 +102,7 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
       _contact_force.y() = cf_msg->contact_forces[i].force.y;
       _contact_force.z() = cf_msg->contact_forces[i].force.z;
       _estimator->setMeasuredContactForce(cf_msg->name[i],_contact_force);
+      _estimator->setContactStatus(cf_msg->name[i],cf_msg->contact[i]);
     }
 
     // Update estimator
@@ -119,7 +120,7 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     _odom_msg.header.seq              ++;
     _odom_msg.header.stamp            = _t;
     _odom_msg.header.frame_id         = "world"; // FIXME
-    _odom_msg.child_frame_id          = "basefootprint"; // FIXME
+    _odom_msg.child_frame_id          = "base_link"; // FIXME
     _odom_msg.pose.pose               = tf2::toMsg(_base_pose);
     _odom_msg.twist.twist             = tf2::toMsg(_base_twist);
     //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);
