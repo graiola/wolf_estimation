@@ -72,6 +72,10 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   createSolver(contact_names_,imu_name_);
 }
 
+BaseEstimator::~BaseEstimator()
+{
+}
+
 void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
 {
   // initialize the q
@@ -135,42 +139,6 @@ void BaseEstimator::update(const double &dt)
   }
   else
     std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
-}
-
-void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)
-{
-  imu_quat_ = imu_quat;
-}
-
-void BaseEstimator::setMeasuredJointPosition(const Eigen::VectorXd &q_meas)
-{
-  if(q_meas.size() == n_joints_)
-    q_meas_ = q_meas;
-  else
-    std::cout << CLASS_NAME << " q_meas has a wrong size!" << std::endl;
-}
-
-void BaseEstimator::setMeasuredJointVelocity(const Eigen::VectorXd &qdot_meas)
-{
-  if(qdot_meas.size() == n_joints_)
-    qdot_meas_ = qdot_meas;
-  else
-    std::cout << CLASS_NAME << " qdot_meas has a wrong size!" << std::endl;
-}
-
-void BaseEstimator::setMeasuredContactForces(const contact_forces_t &contact_forces)
-{
-  contact_forces_ = contact_forces;
-}
-
-const Eigen::Affine3d &BaseEstimator::getEstimatedBasePose() const
-{
-  return base_pose_;
-}
-
-const Eigen::Vector6d &BaseEstimator::getEstimatedBaseTwist() const
-{
-  return base_twist_;
 }
 
 void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, const std::string &imu_name)
@@ -257,6 +225,42 @@ void BaseEstimator::setContactStatus(const BaseEstimator::contact_status_t &cont
 void BaseEstimator::setContactStatus(const string &contact_name, const bool &contact_status)
 {
   contact_status_[contact_name] = contact_status;
+}
+
+void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)
+{
+  imu_quat_ = imu_quat;
+}
+
+void BaseEstimator::setMeasuredJointPosition(const Eigen::VectorXd &q_meas)
+{
+  if(q_meas.size() == n_joints_)
+    q_meas_ = q_meas;
+  else
+    std::cout << CLASS_NAME << " q_meas has a wrong size!" << std::endl;
+}
+
+void BaseEstimator::setMeasuredJointVelocity(const Eigen::VectorXd &qdot_meas)
+{
+  if(qdot_meas.size() == n_joints_)
+    qdot_meas_ = qdot_meas;
+  else
+    std::cout << CLASS_NAME << " qdot_meas has a wrong size!" << std::endl;
+}
+
+void BaseEstimator::setMeasuredContactForces(const contact_forces_t &contact_forces)
+{
+  contact_forces_ = contact_forces;
+}
+
+const Eigen::Affine3d &BaseEstimator::getEstimatedBasePose() const
+{
+  return base_pose_;
+}
+
+const Eigen::Vector6d &BaseEstimator::getEstimatedBaseTwist() const
+{
+  return base_twist_;
 }
 
 } // namespace

@@ -33,6 +33,11 @@
 // WoLF estimation
 #include "wolf_estimation/wolf_estimation.h"
 
+#ifdef LOGGER_ON
+#include <rt_logger/rt_logger.h>
+using namespace rt_logger;
+#endif
+
 #define QUEUE_SIZE 100
 #define FLOATING_BASE_DOFS 6
 
@@ -50,8 +55,18 @@ static Eigen::Vector6d _imu_vel_ref;
 static Eigen::Vector3d _contact_force;
 static Eigen::Affine3d _base_pose;
 static Eigen::Vector6d _base_twist;
+static Eigen::Vector3d _base_rpy;
+static Eigen::Vector3d _base_xyz;
 
 static nav_msgs::Odometry _odom_msg;
+
+// https://github.com/graiola/target_estimation/blob/master/include/target_estimation/geometry.hpp
+inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
+{
+  rpy(0) = std::atan2(R(2,1),R(2,2));
+  rpy(1) = std::atan2(-R(2,0),std::sqrt(R(2,1)*R(2,1)+R(2,2)*R(2,2)));
+  rpy(2) = std::atan2(R(1,0),R(0,0));
+}
 
 // TODO:
 // initialize the pose with the odom from the tracking camera if available
@@ -112,6 +127,9 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     _base_pose = _estimator->getEstimatedBasePose();
     _base_twist = _estimator->getEstimatedBaseTwist();
 
+    rotToRpy(_base_pose.linear(),_base_rpy);
+    _base_xyz = _base_pose.translation();
+
     // Publish odometry
     // The nav_msgs/Odometry message stores an estimate of the position and velocity of a robot in free space:
     // This represents an estimate of a position and velocity in free space.
@@ -127,6 +145,10 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance);
     _odom_pub.publish(_odom_msg);
   }
+
+#ifdef LOGGER_ON
+  rt_logger::RtLogger::getLogger().publish(_t);
+#endif
 
   _t_prev = _t;
 }
@@ -168,6 +190,13 @@ int main(int argc, char **argv)
   std::string contact_forces_topic = "/spot/wolf_controller/contact_forces"; // FIXME
 
   _odom_pub = root_nh.advertise<nav_msgs::Odometry>("/spot/wolf_estimation/odom",QUEUE_SIZE); // FIXME
+
+#ifdef LOGGER_ON
+  std::string name = "/spot/wolf_estimation/logger";     // Note that we publish in the ros namespace "/"
+  //                                   Publisher name                   Data          Data name       //
+  RtLogger::getLogger().addPublisher(  name,  _base_xyz,    "base_xyz"      );
+  RtLogger::getLogger().addPublisher(  name,  _base_rpy,    "base_rpy"      );
+#endif
 
   joint_state_sub.subscribe(root_nh,joint_states_topic,QUEUE_SIZE);
   imu_sub.subscribe(root_nh,imu_topic,QUEUE_SIZE);

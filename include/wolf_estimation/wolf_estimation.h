@@ -58,7 +58,7 @@ public:
 
   T var()
   {
-    // Unbiased estimate.
+    // Unbiased estimate
     return ss / T(n - 1);
   }
 
@@ -69,9 +69,9 @@ public:
   }
 
 private:
-  // Mean.
+  // Mean
   T m = 0;
-  // Sum-of-squares.
+  // Sum-of-squares
   T ss = 0;
   // N.
   T n = 0;
@@ -98,6 +98,8 @@ public:
   typedef std::map<std::string,bool> contact_status_t;
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
+
+  ~BaseEstimator();
 
   void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
 

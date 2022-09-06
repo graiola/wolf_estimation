@@ -1,5 +1,6 @@
-<?xml version="1.0"?>
-<package format="2">
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
   <name>wolf_estimation</name>
   <version>0.0.1</version>
   <description>Floating base estimation for WoLF</description>
@@ -14,5 +15,6 @@
   <depend>tf2</depend>
   <depend>tf2_eigen</depend>
   <depend>message_filters</depend>
+  <depend condition="$rt_logger_FOUND == True">rt_logger</depend>
 
 </package>

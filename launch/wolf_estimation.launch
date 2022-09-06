@@ -1,0 +1,24 @@
+<?xml version="1.0" ?>
+<launch>
+    <arg name="robot_name" default="spot"/>
+    <arg name="sensors" default="true" />
+    <arg name="world_name" default="empty" />
+
+    <include file="$(find wolf_controller)/launch/wolf_controller_bringup.launch">
+        <arg name="world_name" value="$(arg world_name)" />
+        <arg name="sensors" value="$(arg sensors)" />
+        <arg name="robot_name" value="$(arg robot_name)" />
+    </include>
+
+    <!-- Start the node -->
+    <node name="wolf_estimation_node" pkg="wolf_estimation" type="wolf_estimation_node" respawn="false">
+    </node>
+
+    <!-- Rviz -->
+    <node name="wolf_estimation_rviz" pkg="rviz" type="rviz" output="screen"
+          args="$(eval '-d '+find(arg('robot_name')+'_description')+'/rviz/'+arg('robot_name')+'_wbc.rviz')"/>
+
+    <!-- plotjuggler -->
+    <node name="wolf_estimation_plotjuggler" pkg="plotjuggler" type="plotjuggler"
+          args="$(eval '--layout '+find('wolf_estimation')+'/plotjuggler/test.xml --nosplash')"/>
+</launch>
