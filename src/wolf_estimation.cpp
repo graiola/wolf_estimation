@@ -97,28 +97,11 @@ void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
 
 void BaseEstimator::update(const double &dt)
 {
-  if(!initialized_)
-    throw std::runtime_error("The estimator is not initialized! Did you call init()?");
-
-  if(dt > 0.0)
+  if(initialized_)
   {
-    // Update imu state
-    imu_pose_.translation().setZero();
-    imu_quat_.normalize();
-    imu_pose_.linear() = imu_quat_.toRotationMatrix();
-    //imu_vel_ref << 0., 0., 0., imu_msg->angular_velocity.x, imu_msg->angular_velocity.y, imu_msg->angular_velocity.z;
-    //imu_task_->setReference(imu_pose,imu_vel_ref); // TODO
-    imu_task_->setReference(imu_pose_);
 
-    // set joint velocities to postural task
-    postural_->setReference(q_meas_,qdot_meas_);
-
-    // set contact state
-    for(unsigned int i=0; i<contact_names_.size(); i++)
+    if(dt > 0.0)
     {
-      contact_tasks_[contact_names_[i]]->setActive(contact_status_[contact_names_[i]]);
-      contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
-    }
       // Update imu state
       imu_pose_.translation().setZero();
       imu_quat_.normalize();
@@ -126,27 +109,39 @@ void BaseEstimator::update(const double &dt)
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_task_->setReference(imu_pose_,tmp_vector6d_);
 
-    // Update robot's joint states
-    robot_->setJointPosition(q_);
-    robot_->setJointVelocity(qdot_);
-    robot_->update();
+      // Set joint velocities to postural task
+      postural_->setReference(q_meas_,qdot_meas_);
 
-    // Solve ik
-    stack_->update(q_);
-    if(solver_->solve(qdot_))
-    {
-      // integrate solution
-      q_ = qdot_ * dt + q_;
+      // set contact state
+      for(unsigned int i=0; i<contact_names_.size(); i++)
+      {
+        contact_tasks_[contact_names_[i]]->setActive(contact_status_[contact_names_[i]]);
+        contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
+      }
 
-      // Get new FB estimated pose and twist
-      robot_->getFloatingBasePose(base_pose_);
-      robot_->getFloatingBaseTwist(base_twist_);
+      // Update robot's joint states
+      robot_->setJointPosition(q_);
+      robot_->setJointVelocity(qdot_);
+      robot_->update();
+
+      // Solve ik
+      stack_->update(q_);
+      if(solver_->solve(qdot_))
+      {
+        // integrate solution
+        q_ = qdot_ * dt + q_;
+
+        // Get new FB estimated pose and twist
+        robot_->getFloatingBasePose(base_pose_);
+        robot_->getFloatingBaseTwist(base_twist_);
+      }
+      else
+        std::cout << CLASS_NAME << " Can not solve!" << std::endl;
     }
     else
-      std::cout << CLASS_NAME << " Can not solve!" << std::endl;
+      std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
+
   }
-  else
-    std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
 }
 
 void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, const std::string &imu_name)
