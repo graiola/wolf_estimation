@@ -32,7 +32,7 @@ if (${rt_logger_FOUND})
 endif()
 
 catkin_package(
-  LIBRARIES
+  LIBRARIES wolf_estimation
   CATKIN_DEPENDS wolf_msgs
   INCLUDE_DIRS)
 
