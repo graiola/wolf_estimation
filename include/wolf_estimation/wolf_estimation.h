@@ -107,6 +107,8 @@ public:
 
   void setMeasuredImuOrientation(const Eigen::Quaterniond& imu_quat);
 
+  void setMeasuredImuAngularVelocities(const Eigen::Vector3d& imu_ang_vel);
+
   void setMeasuredJointPosition(const Eigen::VectorXd& q_meas);
 
   void setMeasuredJointVelocity(const Eigen::VectorXd& qdot_meas);
@@ -152,6 +154,7 @@ private:
 
   Eigen::Affine3d imu_pose_;
   Eigen::Quaterniond imu_quat_;
+  Eigen::Vector3d imu_ang_vel_;
 
   contact_forces_t contact_forces_;
   contact_status_t contact_status_;
@@ -160,6 +163,7 @@ private:
   std::string base_name_;
 
   Eigen::Vector3d tmp_vector3d_;
+  Eigen::Vector6d tmp_vector6d_;
   Eigen::Affine3d tmp_affine3d_;
 
 

@@ -51,7 +51,7 @@ static wolf_estimation::BaseEstimator::Ptr _estimator;
 static Eigen::VectorXd _q_meas;
 static Eigen::VectorXd _qdot_meas;
 static Eigen::Quaterniond _imu_quat;
-static Eigen::Vector6d _imu_vel_ref;
+static Eigen::Vector3d _imu_ang_vel;
 static Eigen::Vector3d _contact_force;
 static Eigen::Affine3d _base_pose;
 static Eigen::Vector6d _base_twist;
@@ -75,7 +75,7 @@ inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 // add height
 // create wolf_estimation_ros
 // publish odom and covariance (how do I compute that?)
-// add launch file
+// Runge kutta?
 
 void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
             const sensor_msgs::Imu::ConstPtr& imu_msg,
@@ -105,6 +105,11 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     _imu_quat.y() = imu_msg->orientation.y;
     _imu_quat.z() = imu_msg->orientation.z;
     _estimator->setMeasuredImuOrientation(_imu_quat);
+    // set imu angular velocity
+    _imu_ang_vel.x() = imu_msg->angular_velocity.x;
+    _imu_ang_vel.y() = imu_msg->angular_velocity.y;
+    _imu_ang_vel.z() = imu_msg->angular_velocity.z;
+    _estimator->setMeasuredImuAngularVelocities(_imu_ang_vel);
 
     // Set joint state
     _estimator->setMeasuredJointPosition(_q_meas);

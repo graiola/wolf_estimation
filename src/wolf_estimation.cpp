@@ -46,7 +46,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   opt.set_parameter<std::string>("model_type", model_type);
   robot_ = XBot::ModelInterface::getModel(opt);
 
-  n_joints_ = robot_->getEnabledJointNames().size();
+  n_joints_ = static_cast<unsigned int>(robot_->getEnabledJointNames().size());
   q_meas_.resize(n_joints_);
   qdot_meas_.resize(n_joints_);
   q_.resize(n_joints_);
@@ -59,6 +59,8 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   qdot_.setZero();
   base_pose_.setIdentity();
   base_twist_.setZero();
+  imu_quat_.normalize();
+  imu_ang_vel_.setZero();
   for(unsigned int i = 0; i<contact_names.size(); i++)
   {
     contact_forces_[contact_names[i]].setZero();
@@ -117,6 +119,12 @@ void BaseEstimator::update(const double &dt)
       contact_tasks_[contact_names_[i]]->setActive(contact_status_[contact_names_[i]]);
       contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
     }
+      // Update imu state
+      imu_pose_.translation().setZero();
+      imu_quat_.normalize();
+      imu_pose_.linear() = imu_quat_.toRotationMatrix();
+      tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
+      imu_task_->setReference(imu_pose_,tmp_vector6d_);
 
     // Update robot's joint states
     robot_->setJointPosition(q_);
@@ -153,8 +161,8 @@ void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, 
     *it = idx;
     idx++;
   }
-  std::list<unsigned int> id_XYZ   = {0,1,2}; //xyz
-  std::list<unsigned int> id_RPY   = {3,4,5}; //r,p,y
+  std::list<unsigned int> id_XYZ   = {0,1,2}; // xyz
+  std::list<unsigned int> id_RPY   = {3,4,5}; // r,p,y
 
   // contact tasks
   for(unsigned int i = 0; i < contact_names.size(); ++i)
@@ -184,7 +192,7 @@ void BaseEstimator::createSolver(const std::vector<std::string> &contact_names, 
   solver_->setSolverID(CLASS_NAME);
 }
 
-double BaseEstimator::estimateHeight()
+double BaseEstimator::estimateHeight() // FIXME not used yet
 {
   // Estimate z using the foot heights
   double estimated_z = 0.0;
@@ -230,6 +238,11 @@ void BaseEstimator::setContactStatus(const string &contact_name, const bool &con
 void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)
 {
   imu_quat_ = imu_quat;
+}
+
+void BaseEstimator::setMeasuredImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
+{
+  imu_ang_vel_ = imu_ang_vel;
 }
 
 void BaseEstimator::setMeasuredJointPosition(const Eigen::VectorXd &q_meas)
