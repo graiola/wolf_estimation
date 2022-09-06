@@ -1,55 +1,55 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <root>
  <tabbed_widget parent="main_window" name="Main Window">
-  <Tab tab_name="floating_base" containers="1">
+  <Tab containers="1" tab_name="floating_base">
    <Container>
-    <DockSplitter count="6" sizes="0.16629;0.167421;0.16629;0.16629;0.167421;0.16629" orientation="-">
+    <DockSplitter orientation="-" sizes="0.166667;0.166667;0.166667;0.166667;0.166667;0.166667" count="6">
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-0.076448" top="0.462975" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="-0.002881" top="-0.000971" right="9.469000"/>
        <limitY/>
        <curve color="#17becf" name="/spot/ground_truth/pose/pose/position/x"/>
-       <curve color="#1f77b4" name="/spot/wolf_estimation/logger/array.0/array/data.0"/>
+       <curve color="#1f77b4" name="/spot/wolf_estimation/base_xyz/array.0/array/data.0"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-0.091776" top="0.158762" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="-0.064407" top="0.001224" right="9.469000"/>
        <limitY/>
        <curve color="#bcbd22" name="/spot/ground_truth/pose/pose/position/y"/>
-       <curve color="#d62728" name="/spot/wolf_estimation/logger/array.0/array/data.1"/>
+       <curve color="#d62728" name="/spot/wolf_estimation/base_xyz/array.0/array/data.1"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-1.136986" top="0.576737" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="-0.016879" top="0.087485" right="9.469000"/>
        <limitY/>
        <curve color="#1f77b4" name="/spot/ground_truth/pose/pose/position/z"/>
-       <curve color="#1ac938" name="/spot/wolf_estimation/logger/array.0/array/data.2"/>
+       <curve color="#1ac938" name="/spot/wolf_estimation/base_xyz/array.0/array/data.2"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-0.008791" top="0.334451" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="0.007224" top="0.007857" right="9.465000"/>
        <limitY/>
        <curve color="#f14cc1" name="/spot/wolf_controller/floating_base_orientation/array.0/array/data.0"/>
-       <curve color="#ff7f0e" name="/spot/wolf_estimation/logger/array.1/array/data.0"/>
+       <curve color="#ff7f0e" name="/spot/wolf_estimation/base_rpy/array.0/array/data.0"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-0.204451" top="0.007492" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="-0.000077" top="0.000320" right="9.465000"/>
        <limitY/>
        <curve color="#9467bd" name="/spot/wolf_controller/floating_base_orientation/array.0/array/data.1"/>
-       <curve color="#f14cc1" name="/spot/wolf_estimation/logger/array.1/array/data.1"/>
+       <curve color="#f14cc1" name="/spot/wolf_estimation/base_rpy/array.0/array/data.1"/>
       </plot>
      </DockArea>
      <DockArea name="...">
-      <plot style="Lines" flip_y="false" mode="TimeSeries" flip_x="false">
-       <range bottom="-1.181057" top="0.403198" left="21.411000" right="26.417000"/>
+      <plot flip_x="false" mode="TimeSeries" style="Lines" flip_y="false">
+       <range left="4.467000" bottom="0.001191" top="0.001588" right="9.465000"/>
        <limitY/>
        <curve color="#17becf" name="/spot/wolf_controller/floating_base_orientation/array.0/array/data.2"/>
-       <curve color="#9467bd" name="/spot/wolf_estimation/logger/array.1/array/data.2"/>
+       <curve color="#9467bd" name="/spot/wolf_estimation/base_rpy/array.0/array/data.2"/>
       </plot>
      </DockArea>
     </DockSplitter>
@@ -62,7 +62,7 @@
  <!-- - - - - - - - - - - - - - - -->
  <Plugins>
   <plugin ID="DataLoad CSV">
-   <default time_axis="" delimiter="0"/>
+   <default delimiter="0" time_axis=""/>
   </plugin>
   <plugin ID="DataLoad ROS bags">
    <use_header_stamp value="false"/>

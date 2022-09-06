@@ -192,10 +192,8 @@ int main(int argc, char **argv)
   _odom_pub = root_nh.advertise<nav_msgs::Odometry>("/spot/wolf_estimation/odom",QUEUE_SIZE); // FIXME
 
 #ifdef LOGGER_ON
-  std::string name = "/spot/wolf_estimation/logger";     // Note that we publish in the ros namespace "/"
-  //                                   Publisher name                   Data          Data name       //
-  RtLogger::getLogger().addPublisher(  name,  _base_xyz,    "base_xyz"      );
-  RtLogger::getLogger().addPublisher(  name,  _base_rpy,    "base_rpy"      );
+  RtLogger::getLogger().addPublisher("/spot/wolf_estimation/base_xyz",_base_xyz);
+  RtLogger::getLogger().addPublisher("/spot/wolf_estimation/base_rpy",_base_rpy);
 #endif
 
   joint_state_sub.subscribe(root_nh,joint_states_topic,QUEUE_SIZE);
