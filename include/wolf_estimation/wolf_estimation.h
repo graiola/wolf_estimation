@@ -95,7 +95,7 @@ public:
   typedef std::shared_ptr<const BaseEstimator> ConstPtr;
 
   typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
-  typedef std::map<std::string,bool> contact_status_t;
+  typedef std::map<std::string,bool> contact_states_t;
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
 
@@ -117,9 +117,9 @@ public:
 
   void setMeasuredContactForce(const std::string& contact_name, const Eigen::Vector3d& contact_force);
 
-  void setContactStatus(const contact_status_t& contact_status);
+  void setContactStates(const contact_states_t& contact_states);
 
-  void setContactStatus(const std::string& contact_name, const bool& contact_status);
+  void setContactState(const std::string& contact_name, const bool& contact_state);
 
   const Eigen::Affine3d& getEstimatedBasePose() const;
 
@@ -157,7 +157,7 @@ private:
   Eigen::Vector3d imu_ang_vel_;
 
   contact_forces_t contact_forces_;
-  contact_status_t contact_status_;
+  contact_states_t contact_states_;
   std::vector<std::string> contact_names_;
   std::string imu_name_;
   std::string base_name_;

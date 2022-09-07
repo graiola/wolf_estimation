@@ -64,7 +64,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   for(unsigned int i = 0; i<contact_names.size(); i++)
   {
     contact_forces_[contact_names[i]].setZero();
-    contact_status_[contact_names[i]] = true; // We assume the robot starts with feet on the ground
+    contact_states_[contact_names[i]] = true; // We assume the robot starts with feet on the ground
   }
   initialized_ = false;
   contact_names_ = contact_names;
@@ -115,7 +115,7 @@ void BaseEstimator::update(const double &dt)
       // set contact state
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
-        contact_tasks_[contact_names_[i]]->setActive(contact_status_[contact_names_[i]]);
+        contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
         contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
       }
 
@@ -194,7 +194,7 @@ double BaseEstimator::estimateHeight() // FIXME not used yet
   int feet_in_stance = 0;
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
-    if(contact_status_[contact_names_[i]])
+    if(contact_states_[contact_names_[i]])
     {
       robot_->getPose(contact_names_[i],base_name_,tmp_affine3d_);
       feet_in_stance++;
@@ -220,14 +220,14 @@ void wolf_estimation::BaseEstimator::setMeasuredContactForce(const std::string &
   contact_forces_[contact_name] = contact_force;
 }
 
-void BaseEstimator::setContactStatus(const BaseEstimator::contact_status_t &contact_status)
+void BaseEstimator::setContactStates(const contact_states_t &contact_states)
 {
-  contact_status_ = contact_status;
+  contact_states_ = contact_states;
 }
 
-void BaseEstimator::setContactStatus(const string &contact_name, const bool &contact_status)
+void BaseEstimator::setContactState(const string &contact_name, const bool &contact_state)
 {
-  contact_status_[contact_name] = contact_status;
+  contact_states_[contact_name] = contact_state;
 }
 
 void BaseEstimator::setMeasuredImuOrientation(const Eigen::Quaterniond &imu_quat)

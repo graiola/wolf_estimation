@@ -76,6 +76,7 @@ inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 // create wolf_estimation_ros
 // publish odom and covariance (how do I compute that?)
 // Runge kutta?
+// Ideal contacts (resurrect Gazebo code)
 
 void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
             const sensor_msgs::Imu::ConstPtr& imu_msg,
@@ -122,7 +123,7 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
       _contact_force.y() = cf_msg->contact_forces[i].force.y;
       _contact_force.z() = cf_msg->contact_forces[i].force.z;
       _estimator->setMeasuredContactForce(cf_msg->name[i],_contact_force);
-      _estimator->setContactStatus(cf_msg->name[i],cf_msg->contact[i]);
+      _estimator->setContactState(cf_msg->name[i],cf_msg->contact[i]);
     }
 
     // Update estimator
