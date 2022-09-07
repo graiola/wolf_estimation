@@ -72,11 +72,11 @@ inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 // initialize the pose with the odom from the tracking camera if available
 // add tracking camera odom (optional)
 // weight imu by covariance
-// add height
 // create wolf_estimation_ros
 // publish odom and covariance (how do I compute that?)
 // Runge kutta?
-// Ideal contacts (resurrect Gazebo code)
+// IMU linear velocity (to know if the robot is climbing up)
+// Integrate in wolf_controller
 
 void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
             const sensor_msgs::Imu::ConstPtr& imu_msg,
@@ -105,16 +105,16 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     _imu_quat.x() = imu_msg->orientation.x;
     _imu_quat.y() = imu_msg->orientation.y;
     _imu_quat.z() = imu_msg->orientation.z;
-    _estimator->setMeasuredImuOrientation(_imu_quat);
+    _estimator->setImuOrientation(_imu_quat);
     // set imu angular velocity
     _imu_ang_vel.x() = imu_msg->angular_velocity.x;
     _imu_ang_vel.y() = imu_msg->angular_velocity.y;
     _imu_ang_vel.z() = imu_msg->angular_velocity.z;
-    _estimator->setMeasuredImuAngularVelocities(_imu_ang_vel);
+    _estimator->setImuAngularVelocities(_imu_ang_vel);
 
     // Set joint state
-    _estimator->setMeasuredJointPosition(_q_meas);
-    _estimator->setMeasuredJointVelocity(_qdot_meas);
+    _estimator->setJointPosition(_q_meas);
+    _estimator->setJointVelocity(_qdot_meas);
 
     // Set contact state
     for(unsigned int i=0; i<cf_msg->name.size(); i++)
@@ -122,7 +122,7 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
       _contact_force.x() = cf_msg->contact_forces[i].force.x;
       _contact_force.y() = cf_msg->contact_forces[i].force.y;
       _contact_force.z() = cf_msg->contact_forces[i].force.z;
-      _estimator->setMeasuredContactForce(cf_msg->name[i],_contact_force);
+      _estimator->setContactForce(cf_msg->name[i],_contact_force);
       _estimator->setContactState(cf_msg->name[i],cf_msg->contact[i]);
     }
 
@@ -130,8 +130,8 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
     _estimator->update(dt);
 
     // Get estimated pose
-    _base_pose = _estimator->getEstimatedBasePose();
-    _base_twist = _estimator->getEstimatedBaseTwist();
+    _base_pose = _estimator->getBasePose();
+    _base_twist = _estimator->getBaseTwist();
 
     rotToRpy(_base_pose.linear(),_base_rpy);
     _base_xyz = _base_pose.translation();

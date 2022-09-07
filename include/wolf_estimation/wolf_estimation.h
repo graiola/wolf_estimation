@@ -97,7 +97,7 @@ public:
   typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
   typedef std::map<std::string,bool> contact_states_t;
 
-  BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name);
+  BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name = "base_link");
 
   ~BaseEstimator();
 
@@ -105,25 +105,27 @@ public:
 
   void update(const double& dt);
 
-  void setMeasuredImuOrientation(const Eigen::Quaterniond& imu_quat);
+  void setImuOrientation(const Eigen::Quaterniond& imu_quat);
 
-  void setMeasuredImuAngularVelocities(const Eigen::Vector3d& imu_ang_vel);
+  void setImuAngularVelocities(const Eigen::Vector3d& imu_ang_vel);
 
-  void setMeasuredJointPosition(const Eigen::VectorXd& q_meas);
+  void setImuLinearAcceleration(const Eigen::Vector3d& imu_lin_acc);
 
-  void setMeasuredJointVelocity(const Eigen::VectorXd& qdot_meas);
+  void setJointPosition(const Eigen::VectorXd& q_meas);
 
-  void setMeasuredContactForces(const contact_forces_t& contact_forces);
+  void setJointVelocity(const Eigen::VectorXd& qdot_meas);
 
-  void setMeasuredContactForce(const std::string& contact_name, const Eigen::Vector3d& contact_force);
+  void setContactForces(const contact_forces_t& contact_forces);
+
+  void setContactForce(const std::string& contact_name, const Eigen::Vector3d& contact_force);
 
   void setContactStates(const contact_states_t& contact_states);
 
   void setContactState(const std::string& contact_name, const bool& contact_state);
 
-  const Eigen::Affine3d& getEstimatedBasePose() const;
+  const Eigen::Affine3d& getBasePose() const;
 
-  const Eigen::Vector6d& getEstimatedBaseTwist() const;
+  const Eigen::Vector6d& getBaseTwist() const;
 
   bool isInitialized() const;
 
@@ -131,7 +133,7 @@ public:
 
 private:
 
-  void createSolver(const std::vector<std::string> &contact_names, const std::string &imu_name);
+  void createSolver();
   double estimateHeight();
 
   bool initialized_;
@@ -141,8 +143,10 @@ private:
   OpenSoT::AutoStack::Ptr stack_;
   std::unique_ptr<OpenSoT::solvers::iHQP> solver_;
   std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> contact_tasks_;
-  OpenSoT::tasks::velocity::Postural::Ptr postural_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr imu_task_;
+  OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
 
   unsigned int n_joints_;
   Eigen::VectorXd q_meas_;
@@ -155,6 +159,8 @@ private:
   Eigen::Affine3d imu_pose_;
   Eigen::Quaterniond imu_quat_;
   Eigen::Vector3d imu_ang_vel_;
+  Eigen::Vector3d imu_lin_acc_;
+  Eigen::Vector3d imu_lin_vel_;
 
   contact_forces_t contact_forces_;
   contact_states_t contact_states_;
