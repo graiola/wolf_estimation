@@ -105,6 +105,12 @@ public:
 
   void update(const double& dt);
 
+  void setImuTaskLambda(const double& lambda);
+
+  void setBaseHeightTaskLambda(const double& lambda);
+
+  void setPosturalTaskLambda(const double& lambda);
+
   void setImuOrientation(const Eigen::Quaterniond& imu_quat);
 
   void setImuAngularVelocities(const Eigen::Vector3d& imu_ang_vel);

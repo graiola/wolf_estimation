@@ -27,7 +27,7 @@ namespace wolf_estimation
 
 BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name)
 {
-  // Create the ModelInterface from XBot
+  // create the ModelInterface from XBot
   XBot::ConfigOptions opt;
   if(!opt.set_urdf(robot_urdf))
   {
@@ -52,7 +52,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   q_.resize(n_joints_);
   qdot_.resize(n_joints_);
 
-  // Reset
+  // reset
   q_meas_.setZero();
   qdot_meas_.setZero();
   q_.setZero();
@@ -66,14 +66,14 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   for(unsigned int i = 0; i<contact_names.size(); i++)
   {
     contact_forces_[contact_names[i]].setZero();
-    contact_states_[contact_names[i]] = true; // We assume the robot starts with feet on the ground
+    contact_states_[contact_names[i]] = true; // we assume the robot starts with feet on the ground
   }
   initialized_ = false;
   contact_names_ = contact_names;
   imu_name_ = imu_name;
   base_name_ = base_name;
 
-  // Create the solver
+  // create the solver
   createSolver();
 }
 
@@ -113,7 +113,7 @@ void BaseEstimator::update(const double &dt)
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       // linear
-      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // Integrate the acceleration
+      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // integrate the acceleration
       tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
       imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
 
@@ -129,7 +129,7 @@ void BaseEstimator::update(const double &dt)
       // set contact state
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
-        contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
+        // contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
         contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
       }
 
@@ -178,7 +178,7 @@ void BaseEstimator::createSolver()
   for(unsigned int i = 0; i < contact_names_.size(); ++i)
   {
     contact_tasks_[contact_names_[i]] = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(contact_names_[i]+"_task",q_,*robot_,contact_names_[i],WORLD_FRAME_NAME);
-    contact_tasks_[contact_names_[i]]->setLambda(0.0);
+    contact_tasks_[contact_names_[i]]->setLambda(0.0); // mandatory value
   }
   OpenSoT::tasks::Aggregated::Ptr aggregated_contacts; // (x,y,z)
   aggregated_contacts = std::make_shared<OpenSoT::tasks::Aggregated>(contact_tasks_[contact_names_[0]]%id_XYZ,q_.size());
@@ -187,32 +187,32 @@ void BaseEstimator::createSolver()
 
   // base height task (z)
   base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(base_name_+"_height_task",q_,*robot_,base_name_,WORLD_FRAME_NAME);
-  base_height_task_->setLambda(100.0); // FIXME EXPORT
+  base_height_task_->setLambda(100.0); // default value
 
   // imu angular task (r,p,y)
   imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_name_+"_lin_task",q_,*robot_,imu_name_,WORLD_FRAME_NAME);
-  imu_ang_task_->setLambda(10.0); // FIXME EXPORT
+  imu_ang_task_->setLambda(10.0); // default value
 
   // imu linear task (xdot, ydot, zdot)
   imu_lin_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_name_+"_lin_task",q_,*robot_,imu_name_,WORLD_FRAME_NAME);
-  imu_lin_task_->setLambda(0.0);
+  imu_lin_task_->setLambda(0.0);  // mandatory value
 
   // postural task (qdot,q)
   postural_task_ = std::make_shared<OpenSoT::tasks::velocity::Postural>(q_);
-  postural_task_->setLambda(0.001); // FIXME EXPORT
+  postural_task_->setLambda(0.001);  // default value
 
   // define the stack
   stack_ /= aggregated_contacts + imu_ang_task_%id_RPY + imu_lin_task_%id_XYZ + base_height_task_%id_Z << postural_task_%id_joints;
   stack_->update(q_);
 
   // create the solver
-  solver_ = std::make_unique<OpenSoT::solvers::iHQP>(stack_->getStack(),stack_->getBounds(),1e6); // FIXME EXPORT
+  solver_ = std::make_unique<OpenSoT::solvers::iHQP>(stack_->getStack(),stack_->getBounds(),1e6);
   solver_->setSolverID(CLASS_NAME);
 }
 
 double BaseEstimator::estimateHeight()
 {
-  // Estimate z using the foot heights
+  // estimate z using the foot heights
   double estimated_z = 0.0;
   int feet_in_stance = 0;
   for(unsigned int i = 0; i<contact_names_.size(); i++)
@@ -238,6 +238,24 @@ bool BaseEstimator::isInitialized() const
 unsigned int wolf_estimation::BaseEstimator::getNumberOfJoints() const
 {
   return n_joints_;
+}
+
+void BaseEstimator::setImuTaskLambda(const double &lambda)
+{
+  if(imu_ang_task_ && lambda >= 0.0)
+    imu_ang_task_->setLambda(lambda);
+}
+
+void BaseEstimator::setBaseHeightTaskLambda(const double &lambda)
+{
+  if(base_height_task_ && lambda >= 0.0)
+    base_height_task_->setLambda(lambda);
+}
+
+void BaseEstimator::setPosturalTaskLambda(const double &lambda)
+{
+  if(postural_task_ && lambda >= 0.0)
+    postural_task_->setLambda(lambda);
 }
 
 void wolf_estimation::BaseEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
