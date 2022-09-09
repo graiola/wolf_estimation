@@ -69,14 +69,14 @@ inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 }
 
 // TODO:
-// initialize the pose with the odom from the tracking camera if available
-// add tracking camera odom (optional)
+// initialize the pose with an external source if available (like map)
+// add tracking cameras odom (optional)
 // weight imu by covariance
 // create wolf_estimation_ros
 // publish odom and covariance (how do I compute that?)
 // Runge kutta?
-// IMU linear velocity (to know if the robot is climbing up)
 // Integrate in wolf_controller
+// Plot the normalized contact forces
 
 void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
             const sensor_msgs::Imu::ConstPtr& imu_msg,
@@ -96,11 +96,11 @@ void update(const sensor_msgs::JointState::ConstPtr& joints_msg,
       _qdot_meas(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
     }
 
-    // Initialize
+    // initialize
     if(!_estimator->isInitialized())
       _estimator->init(_q_meas,_qdot_meas);
 
-    // Set imu orientation
+    // set imu orientation
     _imu_quat.w() = imu_msg->orientation.w;
     _imu_quat.x() = imu_msg->orientation.x;
     _imu_quat.y() = imu_msg->orientation.y;
