@@ -48,9 +48,12 @@ include_directories(
 add_library(wolf_estimation src/wolf_estimation.cpp)
 target_link_libraries(wolf_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
 
+add_library(wolf_estimation_ros src/wolf_estimation_ros.cpp)
+target_link_libraries(wolf_estimation_ros wolf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
 ## Binaries
 add_executable(wolf_estimation_node src/wolf_estimation_node.cpp)
-target_link_libraries(wolf_estimation_node wolf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+target_link_libraries(wolf_estimation_node wolf_estimation_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})

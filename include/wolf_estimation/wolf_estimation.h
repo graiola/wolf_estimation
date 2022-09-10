@@ -82,6 +82,9 @@ class BaseEstimator
 
 public:
 
+  #define FLOATING_BASE_DOFS 6
+  #define WORLD_FRAME_NAME "world"
+
   const std::string CLASS_NAME = "BaseEstimator";
 
   /**
@@ -96,6 +99,8 @@ public:
 
   typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
   typedef std::map<std::string,bool> contact_states_t;
+
+  BaseEstimator();
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name = "base_link");
 
@@ -137,7 +142,7 @@ public:
 
   unsigned int getNumberOfJoints() const;
 
-private:
+protected:
 
   void createSolver();
   double estimateHeight();

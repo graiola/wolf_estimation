@@ -22,8 +22,10 @@
 namespace wolf_estimation
 {
 
-#define FLOATING_BASE_DOFS 6
-#define WORLD_FRAME_NAME "world"
+BaseEstimator::BaseEstimator()
+{
+  initialized_ = false;
+}
 
 BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name)
 {
@@ -68,7 +70,6 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
     contact_forces_[contact_names[i]].setZero();
     contact_states_[contact_names[i]] = true; // we assume the robot starts with feet on the ground
   }
-  initialized_ = false;
   contact_names_ = contact_names;
   imu_name_ = imu_name;
   base_name_ = base_name;
