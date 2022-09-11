@@ -41,7 +41,41 @@ inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   :BaseEstimator()
 {
-  // Get the robot urdf and srdf
+  // get ROS params
+  std::vector<std::string> contact_names = {"lf_foot","lh_foot","rf_foot","rh_foot"};
+  if(!nh.getParam("contact_names", contact_names))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"contact_names not provided, using default values");
+
+  std::string imu_frame_id = "imu";
+  if(!nh.getParam("imu_frame_id", imu_frame_id))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"imu_frame_id not provided, using default value "<<imu_frame_id);
+
+  std::string base_frame_id = "base_link";
+  if(!nh.getParam("base_frame_id", base_frame_id))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"base_frame_id not provided, using default value "<<base_frame_id);
+
+  std::string odom_frame_id = "odom";
+  if(!nh.getParam("odom_frame_id", odom_frame_id))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"odom_frame_id not provided, using default value "<<odom_frame_id);
+
+  std::string joint_states_topic = "joint_states";
+  if(!nh.getParam("joint_states_topic", joint_states_topic))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"joint_states_topic not provided, using default value "<<joint_states_topic);
+
+  std::string imu_topic = "imu/data";
+  if(!nh.getParam("imu_topic", imu_topic))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"imu_topic not provided, using default value "<<imu_topic);
+
+  std::string contact_forces_topic = "contact_forces";
+  if(!nh.getParam("contact_forces_topic", contact_forces_topic))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"contact_forces_topic not provided, using default value "<<contact_forces_topic);
+
+  contact_names_ = contact_names;
+  imu_frame_id_  = imu_frame_id;
+  base_frame_id_ = base_frame_id;
+  odom_frame_id_ = odom_frame_id;
+
+  // Get the robot urdf and srdf from the ROS param server
   std::string urdf, srdf;
   if(!nh.getParam("/robot_description",urdf)) // Get the robot description from the global namespace "/"
   {
@@ -52,33 +86,23 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
     throw std::runtime_error("No robot_description_semantic given in namespace /");
   }
 
-  std::vector<std::string> contact_names = {"lf_foot","lh_foot","rf_foot","rh_foot"}; // FIXME
-  std::string imu_name = "trunk_imu"; // FIXME
+  createRobotModel(urdf,srdf);
+  createSolver();
+
+#ifdef LOGGER_ON
+  rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_xyz",base_xyz_);
+  rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_rpy",base_rpy_);
+#endif
 
   t_ = t_prev_ = ros::Time::now();
 
-  message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub;
-  message_filters::Subscriber<sensor_msgs::Imu> imu_sub;
-  message_filters::Subscriber<wolf_msgs::ContactForces> cf_sub;
+  odom_pub_ = nh.advertise<nav_msgs::Odometry>("/wolf_estimation/odom",QUEUE_SIZE); // FIXME
 
-  std::string joint_states_topic = "/spot/joint_states"; // FIXME
-  std::string imu_topic = "/spot/trunk_imu/data"; // FIXME
-  std::string contact_forces_topic = "/spot/wolf_controller/contact_forces"; // FIXME
-
-  odom_pub_ = nh.advertise<nav_msgs::Odometry>("/spot/wolf_estimation/odom",QUEUE_SIZE); // FIXME
-
-  joint_state_sub.subscribe(nh,joint_states_topic,QUEUE_SIZE);
-  imu_sub.subscribe(nh,imu_topic,QUEUE_SIZE);
-  cf_sub.subscribe(nh,contact_forces_topic,QUEUE_SIZE);
-  state_sub_ = std::make_shared<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces> >(joint_state_sub,imu_sub,cf_sub,QUEUE_SIZE);
+  joint_state_sub_.subscribe(nh,joint_states_topic,QUEUE_SIZE);
+  imu_sub_.subscribe(nh,imu_topic,QUEUE_SIZE);
+  cf_sub_.subscribe(nh,contact_forces_topic,QUEUE_SIZE);
+  state_sub_ = std::make_shared<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces> >(joint_state_sub_,imu_sub_,cf_sub_,QUEUE_SIZE);
   state_sub_->registerCallback(boost::bind(&BaseEstimatorRos::callback,this,_1,_2,_3));
-
-  BaseEstimator(urdf,srdf,contact_names,imu_name);
-
-  #ifdef LOGGER_ON
-    rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_xyz",base_xyz_);
-    rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_rpy",base_rpy_);
-  #endif
 }
 
 void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
@@ -89,6 +113,9 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
 
   if(dt > 0.0)
   {
+
+    ROS_INFO_ONCE_NAMED(CLASS_NAME,"State estimation started!");
+
     // Get the measured q and qdot and set them
     for(unsigned int i =0;i<joints_msg->name.size();i++)
     {
@@ -97,7 +124,7 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     }
 
     // initialize
-    if(isInitialized())
+    if(!isInitialized())
       init(q_meas_,qdot_meas_);
 
     // set imu orientation
@@ -110,6 +137,11 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     imu_ang_vel_.x() = imu_msg->angular_velocity.x;
     imu_ang_vel_.y() = imu_msg->angular_velocity.y;
     imu_ang_vel_.z() = imu_msg->angular_velocity.z;
+
+    // set imu linear acceleration
+    imu_lin_acc_.x() = imu_msg->linear_acceleration.x;
+    imu_lin_acc_.y() = imu_msg->linear_acceleration.y;
+    imu_lin_acc_.z() = imu_msg->linear_acceleration.z;
 
     // Set contact state
     for(unsigned int i=0; i<cf_msg->name.size(); i++)
@@ -134,13 +166,14 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     // The twist in this message should be specified in the coordinate frame given by the child_frame_id (in our case the basefootprint)
     odom_msg_.header.seq              ++;
     odom_msg_.header.stamp            = t_;
-    odom_msg_.header.frame_id         = odom_frame_name_;
-    odom_msg_.child_frame_id          = base_name_;
+    odom_msg_.header.frame_id         = odom_frame_id_;
+    odom_msg_.child_frame_id          = base_frame_id_;
     odom_msg_.pose.pose               = tf2::toMsg(base_pose_);
     odom_msg_.twist.twist             = tf2::toMsg(base_twist_);
     //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);
     //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance);
     odom_pub_.publish(odom_msg_);
+
   }
 
 #ifdef LOGGER_ON

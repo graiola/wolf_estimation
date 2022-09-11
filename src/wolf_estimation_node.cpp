@@ -37,17 +37,17 @@
 // initialize the pose with an external source if available (like map)
 // add tracking cameras odom (optional)
 // weight imu by covariance
-// create wolf_estimation_ros
 // publish odom and covariance (how do I compute that?)
 // Runge kutta?
 // Integrate in wolf_controller
 // Plot the normalized contact forces
 
-
 int main(int argc, char **argv)
 {
   ros::init(argc, argv, "wolf_estimation_node");
-  ros::NodeHandle root_nh;
+  ros::NodeHandle nh("wolf_estimation_node");
+
+  wolf_estimation::BaseEstimatorRos estimator(nh);
 
   ros::spin();
 

@@ -8,10 +8,17 @@
         <arg name="world_name" value="$(arg world_name)" />
         <arg name="sensors" value="$(arg sensors)" />
         <arg name="robot_name" value="$(arg robot_name)" />
+        <arg name="plot_node_gui" value="true" />
     </include>
 
     <!-- Start the node -->
-    <node name="wolf_estimation_node" pkg="wolf_estimation" type="wolf_estimation_node" respawn="false">
+    <node name="wolf_estimation_node" pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen">
+        <param name="imu_frame_id"             value="trunk_imu" />
+        <param name="base_frame_id"            value="base_link" />
+        <param name="odom_frame_id"            value="world" />
+        <param name="joint_states_topic"       value="/$(arg robot_name)/joint_states"   />
+        <param name="imu_topic"                value="/$(arg robot_name)/trunk_imu/data" />
+        <param name="contact_forces_topic"     value="/$(arg robot_name)/wolf_controller/contact_forces" />
     </node>
 
     <!-- Rviz -->

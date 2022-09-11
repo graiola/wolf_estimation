@@ -144,20 +144,9 @@ public:
 
 protected:
 
+  void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
   void createSolver();
   double estimateHeight();
-
-  bool initialized_;
-
-  XBot::ModelInterface::Ptr robot_;
-
-  OpenSoT::AutoStack::Ptr stack_;
-  std::unique_ptr<OpenSoT::solvers::iHQP> solver_;
-  std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> contact_tasks_;
-  OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
 
   unsigned int n_joints_;
   Eigen::VectorXd q_meas_;
@@ -176,8 +165,20 @@ protected:
   contact_forces_t contact_forces_;
   contact_states_t contact_states_;
   std::vector<std::string> contact_names_;
-  std::string imu_name_;
-  std::string base_name_;
+  std::string imu_frame_id_;
+  std::string base_frame_id_;
+
+private:
+
+  bool initialized_;
+  XBot::ModelInterface::Ptr robot_;
+  OpenSoT::AutoStack::Ptr stack_;
+  std::unique_ptr<OpenSoT::solvers::iHQP> solver_;
+  std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> contact_tasks_;
+  OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
 
   Eigen::Vector3d tmp_vector3d_;
   Eigen::Vector6d tmp_vector6d_;

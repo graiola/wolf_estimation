@@ -65,6 +65,9 @@ public:
 private:
 
   std::shared_ptr<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces>> state_sub_;
+  message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub_;
+  message_filters::Subscriber<sensor_msgs::Imu> imu_sub_;
+  message_filters::Subscriber<wolf_msgs::ContactForces> cf_sub_;
   ros::Publisher odom_pub_;
   ros::Time t_;
   ros::Time t_prev_;
@@ -77,7 +80,7 @@ private:
 
   nav_msgs::Odometry odom_msg_;
 
-  std::string odom_frame_name_;
+  std::string odom_frame_id_;
 
 };
 

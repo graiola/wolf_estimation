@@ -32,7 +32,7 @@ if (${rt_logger_FOUND})
 endif()
 
 catkin_package(
-  LIBRARIES wolf_estimation
+  LIBRARIES wolf_estimation wolf_estimation_ros
   CATKIN_DEPENDS wolf_msgs
   INCLUDE_DIRS)
 
@@ -66,7 +66,7 @@ install(DIRECTORY plotjuggler/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS wolf_estimation wolf_estimation_node
+install(TARGETS wolf_estimation wolf_estimation_ros wolf_estimation_node
         ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

@@ -28,51 +28,13 @@ BaseEstimator::BaseEstimator()
 }
 
 BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name)
+  :contact_names_(contact_names)
+  ,imu_frame_id_(imu_name)
+  ,base_frame_id_(base_name)
 {
-  // create the ModelInterface from XBot
-  XBot::ConfigOptions opt;
-  if(!opt.set_urdf(robot_urdf))
-  {
-    throw std::runtime_error("Can not load urdf!");
-  }
-  if(!opt.set_srdf(robot_srdf))
-  {
-    throw std::runtime_error("Can not load srdf!");
-  }
-  if(!opt.generate_jidmap())
-  {
-    throw std::runtime_error("Unable to load jidmap");
-  }
-  opt.set_parameter("is_model_floating_base", true);
-  std::string model_type = "RBDL";
-  opt.set_parameter<std::string>("model_type", model_type);
-  robot_ = XBot::ModelInterface::getModel(opt);
 
-  n_joints_ = static_cast<unsigned int>(robot_->getEnabledJointNames().size());
-  q_meas_.resize(n_joints_);
-  qdot_meas_.resize(n_joints_);
-  q_.resize(n_joints_);
-  qdot_.resize(n_joints_);
-
-  // reset
-  q_meas_.setZero();
-  qdot_meas_.setZero();
-  q_.setZero();
-  qdot_.setZero();
-  base_pose_.setIdentity();
-  base_twist_.setZero();
-  imu_quat_.normalize();
-  imu_ang_vel_.setZero();
-  imu_lin_vel_.setZero();
-  imu_lin_acc_.setZero();
-  for(unsigned int i = 0; i<contact_names.size(); i++)
-  {
-    contact_forces_[contact_names[i]].setZero();
-    contact_states_[contact_names[i]] = true; // we assume the robot starts with feet on the ground
-  }
-  contact_names_ = contact_names;
-  imu_name_ = imu_name;
-  base_name_ = base_name;
+  // create the robot model
+  createRobotModel(robot_urdf,robot_srdf);
 
   // create the solver
   createSolver();
@@ -97,6 +59,8 @@ void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
   stack_->update(q_);
 
   initialized_ = true;
+
+  std::cout << CLASS_NAME << " initialization complete!" << std::endl;
 }
 
 void BaseEstimator::update(const double &dt)
@@ -106,6 +70,7 @@ void BaseEstimator::update(const double &dt)
 
     if(dt > 0.0)
     {
+
       // update imu state
       imu_pose_.translation().setZero();
       imu_quat_.normalize();
@@ -159,6 +124,52 @@ void BaseEstimator::update(const double &dt)
   }
 }
 
+void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf)
+{
+  // create the ModelInterface from XBot
+  XBot::ConfigOptions opt;
+  if(!opt.set_urdf(robot_urdf))
+  {
+    throw std::runtime_error("Can not load urdf!");
+  }
+  if(!opt.set_srdf(robot_srdf))
+  {
+    throw std::runtime_error("Can not load srdf!");
+  }
+  if(!opt.generate_jidmap())
+  {
+    throw std::runtime_error("Unable to load jidmap");
+  }
+  opt.set_parameter("is_model_floating_base", true);
+  std::string model_type = "RBDL";
+  opt.set_parameter<std::string>("model_type", model_type);
+  robot_ = XBot::ModelInterface::getModel(opt);
+
+  n_joints_ = static_cast<unsigned int>(robot_->getEnabledJointNames().size());
+  q_meas_.resize(n_joints_);
+  qdot_meas_.resize(n_joints_);
+  q_.resize(n_joints_);
+  qdot_.resize(n_joints_);
+
+  // reset
+  q_meas_.setZero();
+  qdot_meas_.setZero();
+  q_.setZero();
+  qdot_.setZero();
+  base_pose_.setIdentity();
+  base_twist_.setZero();
+  imu_quat_.normalize();
+  imu_ang_vel_.setZero();
+  imu_lin_vel_.setZero();
+  imu_lin_acc_.setZero();
+
+  for(unsigned int i = 0; i<contact_names_.size(); i++)
+  {
+    contact_forces_[contact_names_[i]].setZero();
+    contact_states_[contact_names_[i]] = true; // we assume the robot starts with feet on the ground
+  }
+}
+
 void BaseEstimator::createSolver()
 {
   // define indices for the tasks
@@ -187,15 +198,15 @@ void BaseEstimator::createSolver()
     aggregated_contacts = aggregated_contacts + contact_tasks_[contact_names_[i]]%id_XYZ;
 
   // base height task (z)
-  base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(base_name_+"_height_task",q_,*robot_,base_name_,WORLD_FRAME_NAME);
+  base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(base_frame_id_+"_height_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
   base_height_task_->setLambda(100.0); // default value
 
   // imu angular task (r,p,y)
-  imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_name_+"_lin_task",q_,*robot_,imu_name_,WORLD_FRAME_NAME);
+  imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_frame_id_+"_lin_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
   imu_ang_task_->setLambda(10.0); // default value
 
   // imu linear task (xdot, ydot, zdot)
-  imu_lin_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_name_+"_lin_task",q_,*robot_,imu_name_,WORLD_FRAME_NAME);
+  imu_lin_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_frame_id_+"_lin_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
   imu_lin_task_->setLambda(0.0);  // mandatory value
 
   // postural task (qdot,q)
@@ -220,7 +231,7 @@ double BaseEstimator::estimateHeight()
   {
     if(contact_states_[contact_names_[i]])
     {
-      robot_->getPose(contact_names_[i],base_name_,tmp_affine3d_);
+      robot_->getPose(contact_names_[i],base_frame_id_,tmp_affine3d_);
       feet_in_stance++;
       estimated_z += tmp_affine3d_.translation().z();
     }
