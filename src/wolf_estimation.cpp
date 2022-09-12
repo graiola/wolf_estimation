@@ -32,10 +32,8 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   ,imu_frame_id_(imu_name)
   ,base_frame_id_(base_name)
 {
-
   // create the robot model
   createRobotModel(robot_urdf,robot_srdf);
-
   // create the solver
   createSolver();
 }
@@ -63,28 +61,44 @@ void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
   std::cout << CLASS_NAME << " initialization complete!" << std::endl;
 }
 
+void BaseEstimator::reset()
+{
+  tmp_affine3d_.setIdentity();
+  robot_->setFloatingBasePose(tmp_affine3d_);
+  tmp_vector6d_.setZero();
+  robot_->setFloatingBaseTwist(tmp_vector6d_);
+
+  imu_lin_acc_.setZero();
+  imu_lin_vel_.setZero();
+  imu_ang_vel_.setZero();
+  qdot_.setZero();
+  qdot_meas_.setZero();
+}
+
 void BaseEstimator::update(const double &dt)
 {
   if(initialized_)
   {
-
     if(dt > 0.0)
     {
-
       // update imu state
+      // orientation is defined wrt world (magnetometer)
       imu_pose_.translation().setZero();
       imu_quat_.normalize();
       imu_pose_.linear() = imu_quat_.toRotationMatrix();
       imu_cov_inv_ = imu_cov_.inverse();
+      robot_->getPose(imu_frame_id_,tmp_affine3d_); // world_T_imu
       // angular
+      //imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_; // If it is not aligned with world
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_ang_task_->setWeight(imu_cov_inv_);
       imu_ang_task_->setLambda(imu_task_lambda_);
       // linear
       // https://www.ros.org/reps/rep-0145.html
-      imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g
-      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_;
+      //imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_; // If it is not aligned with world
+      //imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g
+      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // rotate to align with world
       tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
       imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_lin_task_->setWeight(imu_cov_inv_);
@@ -128,7 +142,6 @@ void BaseEstimator::update(const double &dt)
     }
     else
       std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
-
   }
 }
 
@@ -174,7 +187,7 @@ void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   imu_cov_.setIdentity();
   imu_cov_inv_.setIdentity();
   base_height_task_lambda_ = 100.0; // default value
-  imu_task_lambda_         = 10.0;  // default value
+  imu_task_lambda_         = 100.0; // default value
   postural_task_lambda_    = 0.001; // default value
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)

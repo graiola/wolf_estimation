@@ -109,6 +109,8 @@ public:
 
   void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
 
+  void reset();
+
   void update(const double& dt);
 
   void setImuTaskLambda(const double& lambda);
