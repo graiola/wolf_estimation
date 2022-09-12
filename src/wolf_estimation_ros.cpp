@@ -114,6 +114,15 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 
 void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
 {
+
+  // initialize
+  if(!isInitialized())
+  {
+    init(q_meas_,qdot_meas_);
+    t_ = t_prev_ = ros::Time::now();
+    return;
+  }
+
   t_ = ros::Time::now();
 
   double dt = t_.toSec() - t_prev_.toSec();
@@ -129,10 +138,6 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
       q_meas_(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
       qdot_meas_(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
     }
-
-    // initialize
-    if(!isInitialized())
-      init(q_meas_,qdot_meas_);
 
     // set imu orientation
     imu_quat_.w() = imu_msg->orientation.w;
