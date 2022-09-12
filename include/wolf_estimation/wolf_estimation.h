@@ -84,6 +84,7 @@ public:
 
   #define FLOATING_BASE_DOFS 6
   #define WORLD_FRAME_NAME "world"
+  #define GRAVITY 9.81
 
   const std::string CLASS_NAME = "BaseEstimator";
 
@@ -122,6 +123,8 @@ public:
 
   void setImuLinearAcceleration(const Eigen::Vector3d& imu_lin_acc);
 
+  void setImuCovariance(const Eigen::Matrix6d& imu_covariance);
+
   void setJointPosition(const Eigen::VectorXd& q_meas);
 
   void setJointVelocity(const Eigen::VectorXd& qdot_meas);
@@ -133,6 +136,12 @@ public:
   void setContactStates(const contact_states_t& contact_states);
 
   void setContactState(const std::string& contact_name, const bool& contact_state);
+
+  double getImuTaskLambda() const;
+
+  double getBaseHeightTaskLambda() const;
+
+  double getPosturalTaskLambda() const;
 
   const Eigen::Affine3d& getBasePose() const;
 
@@ -161,6 +170,8 @@ protected:
   Eigen::Vector3d imu_ang_vel_;
   Eigen::Vector3d imu_lin_acc_;
   Eigen::Vector3d imu_lin_vel_;
+  Eigen::Matrix6d imu_cov_;
+  Eigen::Matrix6d imu_cov_inv_;
 
   contact_forces_t contact_forces_;
   contact_states_t contact_states_;
@@ -179,6 +190,10 @@ private:
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
+
+  double imu_task_lambda_;
+  double base_height_task_lambda_;
+  double postural_task_lambda_;
 
   Eigen::Vector3d tmp_vector3d_;
   Eigen::Vector6d tmp_vector6d_;

@@ -75,27 +75,35 @@ void BaseEstimator::update(const double &dt)
       imu_pose_.translation().setZero();
       imu_quat_.normalize();
       imu_pose_.linear() = imu_quat_.toRotationMatrix();
+      imu_cov_inv_ = imu_cov_.inverse();
       // angular
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
+      imu_ang_task_->setWeight(imu_cov_inv_);
+      imu_ang_task_->setLambda(imu_task_lambda_);
       // linear
-      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // integrate the acceleration
+      // https://www.ros.org/reps/rep-0145.html
+      imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g
+      imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_;
       tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
       imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
+      imu_lin_task_->setWeight(imu_cov_inv_);
 
       // set base height
       double z = estimateHeight();
       tmp_affine3d_.setIdentity();
       tmp_affine3d_.translation().z() = z;
       base_height_task_->setReference(tmp_affine3d_);
+      base_height_task_->setLambda(base_height_task_lambda_);
 
       // set joint velocities to postural task
       postural_task_->setReference(q_meas_,qdot_meas_);
+      postural_task_->setLambda(postural_task_lambda_);
 
       // set contact state
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
-        // contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
+        contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
         contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
       }
 
@@ -156,12 +164,18 @@ void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   qdot_meas_.setZero();
   q_.setZero();
   qdot_.setZero();
-  base_pose_.setIdentity();
+  base_pose_.translation().setZero();
+  base_pose_.linear().setIdentity();
   base_twist_.setZero();
   imu_quat_.normalize();
   imu_ang_vel_.setZero();
   imu_lin_vel_.setZero();
   imu_lin_acc_.setZero();
+  imu_cov_.setIdentity();
+  imu_cov_inv_.setIdentity();
+  base_height_task_lambda_ = 100.0; // default value
+  imu_task_lambda_         = 10.0;  // default value
+  postural_task_lambda_    = 0.001; // default value
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
@@ -199,11 +213,9 @@ void BaseEstimator::createSolver()
 
   // base height task (z)
   base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(base_frame_id_+"_height_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
-  base_height_task_->setLambda(100.0); // default value
 
   // imu angular task (r,p,y)
   imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_frame_id_+"_lin_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
-  imu_ang_task_->setLambda(10.0); // default value
 
   // imu linear task (xdot, ydot, zdot)
   imu_lin_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(imu_frame_id_+"_lin_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
@@ -211,7 +223,6 @@ void BaseEstimator::createSolver()
 
   // postural task (qdot,q)
   postural_task_ = std::make_shared<OpenSoT::tasks::velocity::Postural>(q_);
-  postural_task_->setLambda(0.001);  // default value
 
   // define the stack
   stack_ /= aggregated_contacts + imu_ang_task_%id_RPY + imu_lin_task_%id_XYZ + base_height_task_%id_Z << postural_task_%id_joints;
@@ -254,20 +265,20 @@ unsigned int wolf_estimation::BaseEstimator::getNumberOfJoints() const
 
 void BaseEstimator::setImuTaskLambda(const double &lambda)
 {
-  if(imu_ang_task_ && lambda >= 0.0)
-    imu_ang_task_->setLambda(lambda);
+  if(lambda >= 0.0)
+    imu_task_lambda_ = lambda;
 }
 
 void BaseEstimator::setBaseHeightTaskLambda(const double &lambda)
 {
-  if(base_height_task_ && lambda >= 0.0)
-    base_height_task_->setLambda(lambda);
+  if(lambda >= 0.0)
+    base_height_task_lambda_ = lambda;
 }
 
 void BaseEstimator::setPosturalTaskLambda(const double &lambda)
 {
-  if(postural_task_ && lambda >= 0.0)
-    postural_task_->setLambda(lambda);
+  if(lambda >= 0.0)
+    postural_task_lambda_ = lambda;
 }
 
 void wolf_estimation::BaseEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
@@ -285,6 +296,21 @@ void BaseEstimator::setContactState(const string &contact_name, const bool &cont
   contact_states_[contact_name] = contact_state;
 }
 
+double BaseEstimator::getImuTaskLambda() const
+{
+  return imu_task_lambda_;
+}
+
+double BaseEstimator::getBaseHeightTaskLambda() const
+{
+  return base_height_task_lambda_;
+}
+
+double BaseEstimator::getPosturalTaskLambda() const
+{
+  return postural_task_lambda_;
+}
+
 void BaseEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
 {
   imu_quat_ = imu_quat;
@@ -298,6 +324,11 @@ void BaseEstimator::setImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
 void BaseEstimator::setImuLinearAcceleration(const Eigen::Vector3d &imu_lin_acc)
 {
   imu_lin_acc_ = imu_lin_acc;
+}
+
+void BaseEstimator::setImuCovariance(const Eigen::Matrix6d &imu_covariance)
+{
+  imu_cov_ = imu_covariance;
 }
 
 void BaseEstimator::setJointPosition(const Eigen::VectorXd &q_meas)

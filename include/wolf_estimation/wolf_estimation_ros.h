@@ -29,6 +29,7 @@
 #include <message_filters/time_synchronizer.h>
 #include <tf2/transform_datatypes.h>
 #include <tf2_eigen/tf2_eigen.h>
+#include <ddynamic_reconfigure/ddynamic_reconfigure.h>
 
 // WoLF msgs
 #include <wolf_msgs/ContactForces.h>
@@ -72,6 +73,7 @@ private:
   ros::Time t_;
   ros::Time t_prev_;
 
+  std::shared_ptr<ddynamic_reconfigure::DDynamicReconfigure> ddr_server_;
 
   Eigen::Vector3d contact_force_;
 

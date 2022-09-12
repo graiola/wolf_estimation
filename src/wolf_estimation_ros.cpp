@@ -90,13 +90,20 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   createSolver();
 
 #ifdef LOGGER_ON
-  rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_xyz",base_xyz_);
-  rt_logger::RtLogger::getLogger().addPublisher("/wolf_estimation/base_rpy",base_rpy_);
+  rt_logger::RtLogger::getLogger().addPublisher("wolf_estimation/base_xyz",base_xyz_);
+  rt_logger::RtLogger::getLogger().addPublisher("wolf_estimation/base_rpy",base_rpy_);
 #endif
+
+  // DDynamic reconfigure
+  ddr_server_.reset(new ddynamic_reconfigure::DDynamicReconfigure(nh));
+  ddr_server_->registerVariable<double>("set_imu_lambda",getImuTaskLambda(),boost::bind(&BaseEstimator::setImuTaskLambda,this,_1),"set_imu_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_base_height_lambda",getBaseHeightTaskLambda(),boost::bind(&BaseEstimator::setBaseHeightTaskLambda,this,_1),"set_base_height_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_postural_task_lambda",getPosturalTaskLambda(),boost::bind(&BaseEstimator::setPosturalTaskLambda,this,_1),"set_postural_task_lambda",0.0,1000.0);
+  ddr_server_->publishServicesTopics();
 
   t_ = t_prev_ = ros::Time::now();
 
-  odom_pub_ = nh.advertise<nav_msgs::Odometry>("/wolf_estimation/odom",QUEUE_SIZE); // FIXME
+  odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom",QUEUE_SIZE);
 
   joint_state_sub_.subscribe(nh,joint_states_topic,QUEUE_SIZE);
   imu_sub_.subscribe(nh,imu_topic,QUEUE_SIZE);
