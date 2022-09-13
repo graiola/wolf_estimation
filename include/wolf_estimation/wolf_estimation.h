@@ -115,9 +115,13 @@ public:
 
   void setImuTaskLambda(const double& lambda);
 
-  void setBaseHeightTaskLambda(const double& lambda);
+  void setOdomTaskLambda(const double& lambda);
+
+  void setBaseFootTaskLambda(const double& lambda);
 
   void setPosturalTaskLambda(const double& lambda);
+
+  void setOdomPose(const Eigen::Affine3d& odom_pose);
 
   void setImuOrientation(const Eigen::Quaterniond& imu_quat);
 
@@ -125,7 +129,9 @@ public:
 
   void setImuLinearAcceleration(const Eigen::Vector3d& imu_lin_acc);
 
-  void setImuCovariance(const Eigen::Matrix6d& imu_covariance);
+  void setImuCovariance(const Eigen::Matrix6d& covariance);
+
+  void setOdomCovariance(const Eigen::Matrix6d& covariance);
 
   void setJointPosition(const Eigen::VectorXd& q_meas);
 
@@ -141,13 +147,15 @@ public:
 
   double getImuTaskLambda() const;
 
-  double getBaseHeightTaskLambda() const;
+  double getBaseFootTaskLambda() const;
 
   double getPosturalTaskLambda() const;
 
   const Eigen::Affine3d& getBasePose() const;
 
   const Eigen::Vector6d& getBaseTwist() const;
+
+  double getNormalizedContactForce(const std::string& contact_name);
 
   bool isInitialized() const;
 
@@ -156,7 +164,7 @@ public:
 protected:
 
   void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
-  void createSolver();
+  void createSolver(const bool& basefoot_task = false, const bool& odom_task = false);
   double estimateHeight();
 
   unsigned int n_joints_;
@@ -167,6 +175,9 @@ protected:
   Eigen::Affine3d base_pose_;
   Eigen::Vector6d base_twist_;
 
+  Eigen::Affine3d odom_pose_;
+  Eigen::Matrix6d odom_cov_;
+  Eigen::Matrix6d odom_cov_inv_;
   Eigen::Affine3d imu_pose_;
   Eigen::Quaterniond imu_quat_;
   Eigen::Vector3d imu_ang_vel_;
@@ -191,11 +202,16 @@ private:
   OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr basefoot_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr odom_task_;
+
+  bool odom_task_active_;
+  bool basefoot_task_active_;
 
   double imu_task_lambda_;
-  double base_height_task_lambda_;
+  double basefoot_task_lambda_;
   double postural_task_lambda_;
+  double odom_task_lambda_;
 
   Eigen::Vector3d tmp_vector3d_;
   Eigen::Vector6d tmp_vector6d_;

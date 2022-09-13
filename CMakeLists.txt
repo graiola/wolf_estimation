@@ -19,7 +19,14 @@ else()
 endif()
 
 # ROS
-find_package(catkin REQUIRED COMPONENTS roscpp wolf_msgs tf2 tf2_eigen message_filters ddynamic_reconfigure)
+find_package(catkin REQUIRED COMPONENTS
+    roscpp
+    wolf_msgs
+    tf2
+    tf2_ros
+    tf2_eigen
+    message_filters
+    ddynamic_reconfigure)
 # ADVR Packages
 find_package(OpenSoT REQUIRED)
 find_package(XBotInterface REQUIRED)

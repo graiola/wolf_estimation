@@ -96,8 +96,8 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 
   // DDynamic reconfigure
   ddr_server_.reset(new ddynamic_reconfigure::DDynamicReconfigure(nh));
-  ddr_server_->registerVariable<double>("set_imu_lambda",getImuTaskLambda(),boost::bind(&BaseEstimator::setImuTaskLambda,this,_1),"set_imu_lambda",0.0,1000.0);
-  ddr_server_->registerVariable<double>("set_base_height_lambda",getBaseHeightTaskLambda(),boost::bind(&BaseEstimator::setBaseHeightTaskLambda,this,_1),"set_base_height_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_imu_task_lambda",getImuTaskLambda(),boost::bind(&BaseEstimator::setImuTaskLambda,this,_1),"set_imu_task_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_basefoot_task_lambda",getBaseFootTaskLambda(),boost::bind(&BaseEstimator::setBaseFootTaskLambda,this,_1),"set_basefoot_task_lambda",0.0,1000.0);
   ddr_server_->registerVariable<double>("set_postural_task_lambda",getPosturalTaskLambda(),boost::bind(&BaseEstimator::setPosturalTaskLambda,this,_1),"set_postural_task_lambda",0.0,1000.0);
   ddr_server_->publishServicesTopics();
 
