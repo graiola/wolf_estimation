@@ -25,10 +25,13 @@
 #include <sensor_msgs/JointState.h>
 #include <sensor_msgs/Imu.h>
 #include <nav_msgs/Odometry.h>
+#include <geometry_msgs/TransformStamped.h>
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>
 #include <tf2/transform_datatypes.h>
 #include <tf2_eigen/tf2_eigen.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <ddynamic_reconfigure/ddynamic_reconfigure.h>
 
 // WoLF msgs
@@ -70,6 +73,7 @@ private:
   message_filters::Subscriber<sensor_msgs::Imu> imu_sub_;
   message_filters::Subscriber<wolf_msgs::ContactForces> cf_sub_;
   ros::Publisher odom_pub_;
+  tf2_ros::TransformBroadcaster tf_pub_;
   ros::Time t_;
   ros::Time t_prev_;
 
@@ -81,6 +85,7 @@ private:
   Eigen::Vector3d base_xyz_;
 
   nav_msgs::Odometry odom_msg_;
+  geometry_msgs::TransformStamped tf_msg_;
 
   std::string odom_frame_id_;
 

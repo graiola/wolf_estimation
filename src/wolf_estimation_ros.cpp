@@ -171,6 +171,15 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     rotToRpy(base_pose_.linear(),base_rpy_);
     base_xyz_ = base_pose_.translation();
 
+    // Publish TF msg
+    // The navigation stack uses tf to determine the robot's location in the world and relate sensor data to a static map.
+    tf_msg_ = tf2::eigenToTransform(base_pose_);
+    tf_msg_.header.seq      ++;
+    tf_msg_.header.stamp    = t_;
+    tf_msg_.header.frame_id = odom_frame_id_;
+    tf_msg_.child_frame_id  = base_frame_id_;
+    tf_pub_.sendTransform(tf_msg_);
+
     // Publish odometry
     // The nav_msgs/Odometry message stores an estimate of the position and velocity of a robot in free space:
     // This represents an estimate of a position and velocity in free space.
