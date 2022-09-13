@@ -27,7 +27,9 @@ BaseEstimator::BaseEstimator()
   initialized_ = false;
 }
 
-BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name)
+BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
+                             const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
+                             const bool& basefoot_task, const bool& odom_task)
   :contact_names_(contact_names)
   ,imu_frame_id_(imu_name)
   ,base_frame_id_(base_name)
@@ -35,7 +37,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   // create the robot model
   createRobotModel(robot_urdf,robot_srdf);
   // create the solver
-  createSolver();
+  createSolver(basefoot_task,odom_task);
 }
 
 BaseEstimator::~BaseEstimator()
