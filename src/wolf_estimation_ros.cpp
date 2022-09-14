@@ -170,8 +170,7 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     rotToRpy(base_pose_.linear(),base_rpy_);
     base_xyz_ = base_pose_.translation();
 
-    odom_T_base_ = base_pose_; // FIXME this class should not inherent from BaseEstimator...
-    updateBaseFoot();
+    updateBaseFoot(base_pose_);
 
     Eigen::Matrix6d pose_cov, twist_cov; // FIXME
     // I have to compute odom_T_basefoot = odom_T_base * base_T_basefoot
@@ -213,7 +212,7 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
   odom_pub_.publish(odom_msg_);
 }
 
-void BaseEstimatorRos::updateBaseFoot()
+void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
 {
     // Reset
     base_T_basefoot_.setIdentity();
@@ -228,9 +227,9 @@ void BaseEstimatorRos::updateBaseFoot()
     base_T_basefoot_.translation().z() = -estimateHeight();
 
     // Create odom_T_basefoot
-    tmp_v_ =  odom_T_base_.translation();
+    tmp_v_ =  odom_T_base.translation();
     tmp_v_(2) = tmp_v_(2) + base_T_basefoot_.translation().z();
-    double base_yaw   = std::atan2(odom_T_base_.linear()(1,0),odom_T_base_.linear()(0,0));
+    double base_yaw   = std::atan2(odom_T_base.linear()(1,0),odom_T_base.linear()(0,0));
     rpyToRotTranspose(0.0,0.0,base_yaw,tmp_R_);
     tmp_v_ = - tmp_R_ * tmp_v_;
     basefoot_T_odom_.translation().x() = tmp_v_(0);

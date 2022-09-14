@@ -108,7 +108,7 @@ private:
 
   void publishOdom(const Eigen::Affine3d &pose, const Eigen::Matrix6d &pose_cov, const Eigen::Vector6d twist, const Eigen::Matrix6d &twist_cov);
 
-  void updateBaseFoot();
+  void updateBaseFoot(const Eigen::Affine3d& odom_T_base);
 
   std::shared_ptr<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces>> state_sub_;
   message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub_;
@@ -137,7 +137,6 @@ private:
   // For basefoot
   Eigen::Affine3d base_T_basefoot_;
   Eigen::Affine3d odom_T_basefoot_;
-  Eigen::Affine3d odom_T_base_;
   Eigen::Affine3d basefoot_T_odom_;
   Eigen::Vector3d tmp_v_;
   Eigen::Matrix3d tmp_R_;
