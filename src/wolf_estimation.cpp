@@ -29,7 +29,7 @@ BaseEstimator::BaseEstimator()
 
 BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
                              const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
-                             const bool& base_height_task, const bool& odom_task)
+                             const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
   :contact_names_(contact_names)
   ,imu_frame_id_(imu_name)
   ,base_frame_id_(base_name)
@@ -37,7 +37,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   // create the robot model
   createRobotModel(robot_urdf,robot_srdf);
   // create the solver
-  createSolver(base_height_task,odom_task);
+  createSolver(base_height_task,odom_task,imu_lin_task);
 }
 
 BaseEstimator::~BaseEstimator()
@@ -77,6 +77,8 @@ void BaseEstimator::reset()
   qdot_meas_.setZero();
 
   initialized_ = false;
+
+  std::cout << CLASS_NAME << " reset complete!" << std::endl;
 }
 
 void BaseEstimator::update(const double &dt)
@@ -139,13 +141,6 @@ void BaseEstimator::update(const double &dt)
         contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
         contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
       }
-
-      // Update robot's joint states
-      //q_meas_.head(6) = q_.head(6);
-      //qdot_meas_.head(6) = qdot_.head(6);
-      //robot_->setJointPosition(q_meas_);
-      //robot_->setJointVelocity(qdot_meas_);
-      //robot_->update();
 
       robot_->setJointPosition(q_);
       robot_->setJointVelocity(qdot_);
@@ -215,10 +210,10 @@ void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   odom_pose_.setIdentity();
   odom_cov_.setIdentity();
   odom_cov_inv_.setIdentity();
-  base_height_task_lambda_    = 100.0; // default value
-  odom_task_lambda_           = 100.0; // default value
-  imu_task_lambda_            = 100.0; // default value
-  postural_task_lambda_       = 0.01; // default value
+  base_height_task_lambda_    = 10.0;  // default value
+  odom_task_lambda_           = 10.0;   // default value
+  imu_task_lambda_            = 10.0;   // default value
+  postural_task_lambda_       = 0.0001; // default value
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
@@ -302,31 +297,24 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
   solver_->setSolverID(CLASS_NAME);
 }
 
-double BaseEstimator::estimateHeight()
+double BaseEstimator::estimateHeight() // FIXME This should be LEGS + integrated linear acceleration from the estimator
 {
   // estimate z using the foot heights
-  double estimated_z = 0.0;
+  double delta_z = 0.0;
   int feet_in_stance = 0;
-  // FIXME
-  Eigen::Affine3d base_T_foot  = Eigen::Affine3d::Identity();
-  Eigen::Affine3d world_T_base = base_pose_;
-  Eigen::Affine3d world_T_foot = Eigen::Affine3d::Identity();
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
     if(contact_states_[contact_names_[i]])
     {
-      robot_->getPose(contact_names_[i],base_frame_id_,base_T_foot);
-      //std::cout << "base_T_foot.translation().transpose() " << base_T_foot.translation().transpose() << std::endl;
-      //std::cout << "world_T_base.translation().transpose() " << world_T_base.translation().transpose() << std::endl;
-      world_T_foot.translation() = world_T_base *  base_T_foot.translation();
+      robot_->getPose(contact_names_[i],base_frame_id_,tmp_affine3d_);
       feet_in_stance++;
-      estimated_z += world_T_foot.translation().z();
+      delta_z += tmp_affine3d_.translation().z();
     }
   }
   if(feet_in_stance>=1)
-    estimated_z /= -feet_in_stance;
+    delta_z /= feet_in_stance;
 
-  return estimated_z;
+  return -delta_z;
 }
 
 bool BaseEstimator::isInitialized() const

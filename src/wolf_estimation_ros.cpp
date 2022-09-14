@@ -46,6 +46,10 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   if(!nh.getParam("base_frame_id", base_frame_id))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"base_frame_id not provided, using default value "<<base_frame_id);
 
+  std::string basefoot_frame_id = "base_footprint";
+  if(!nh.getParam("basefoot_frame_id", basefoot_frame_id))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"basefoot_frame_id not provided, using default value "<<basefoot_frame_id);
+
   std::string odom_frame_id = "odom";
   if(!nh.getParam("odom_frame_id", odom_frame_id))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"odom_frame_id not provided, using default value "<<odom_frame_id);
@@ -66,7 +70,7 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   imu_frame_id_       = imu_frame_id;
   base_frame_id_      = base_frame_id;
   odom_frame_id_      = odom_frame_id;
-  basefoot_frame_id_  = "base_footprint"; // Note the hardcoded name, this is a ROS standard
+  basefoot_frame_id_  = basefoot_frame_id;
   publish_basefoot_   = false;
 
   // Get the robot urdf and srdf from the ROS param server
@@ -110,6 +114,13 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
 {
 
+  // Get the measured q and qdot and set them
+  for(unsigned int i =0;i<joints_msg->name.size();i++)
+  {
+    q_meas_(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
+    qdot_meas_(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
+  }
+
   // initialize
   if(!isInitialized())
   {
@@ -126,13 +137,6 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
   {
 
     ROS_INFO_ONCE_NAMED(CLASS_NAME,"State estimation started!");
-
-    // Get the measured q and qdot and set them
-    for(unsigned int i =0;i<joints_msg->name.size();i++)
-    {
-      q_meas_(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
-      qdot_meas_(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
-    }
 
     // set imu orientation
     imu_quat_.w() = imu_msg->orientation.w;
@@ -166,13 +170,12 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
     rotToRpy(base_pose_.linear(),base_rpy_);
     base_xyz_ = base_pose_.translation();
 
-    //odom_T_base_ = base_pose_; // FIXME this class should not inherent from BaseEstimator...
-    //updateBaseFoot();
-    //odom_T_basefoot_ = odom_T_base_ * base_T_basefoot_;
+    odom_T_base_ = base_pose_; // FIXME this class should not inherent from BaseEstimator...
+    updateBaseFoot();
 
     Eigen::Matrix6d pose_cov, twist_cov; // FIXME
     // I have to compute odom_T_basefoot = odom_T_base * base_T_basefoot
-    publishOdom(base_pose_,pose_cov,base_twist_,twist_cov);
+    publishOdom(odom_T_basefoot_,pose_cov,base_twist_,twist_cov);
   }
 
 #ifdef LOGGER_ON
@@ -186,12 +189,12 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
 {
   // Publish TF msg
   // The navigation stack uses tf to determine the robot's location in the world and relate sensor data to a static map.
-  //tf_msg_ = tf2::eigenToTransform(pose);
-  //tf_msg_.header.seq      ++;
-  //tf_msg_.header.stamp    = t_;
-  //tf_msg_.header.frame_id = odom_frame_id_;
-  //tf_msg_.child_frame_id  = basefoot_frame_id_;
-  //tf_pub_.sendTransform(tf_msg_);
+  tf_msg_ = tf2::eigenToTransform(pose);
+  tf_msg_.header.seq      ++;
+  tf_msg_.header.stamp    = t_;
+  tf_msg_.header.frame_id = odom_frame_id_;
+  tf_msg_.child_frame_id  = basefoot_frame_id_;
+  tf_pub_.sendTransform(tf_msg_);
 
   // Publish odometry
   // The nav_msgs/Odometry message stores an estimate of the position and velocity of a robot in free space:
@@ -199,10 +202,10 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
   // The pose in this message should be specified in the coordinate frame given by header.frame_id (in our case odom)
   // The twist in this message should be specified in the coordinate frame given by the child_frame_id (in our case the basefootprint)
 
-  odom_msg_.header.seq          ++;
-  odom_msg_.header.stamp        = t_;
-  odom_msg_.header.frame_id     = "world";
-  odom_msg_.child_frame_id      = base_frame_id_;
+  odom_msg_.header.seq          = tf_msg_.header.seq;
+  odom_msg_.header.stamp        = tf_msg_.header.stamp;
+  odom_msg_.header.frame_id     = tf_msg_.header.frame_id;
+  odom_msg_.child_frame_id      = tf_msg_.child_frame_id;
   odom_msg_.pose.pose           = tf2::toMsg(pose);
   odom_msg_.twist.twist         = tf2::toMsg(twist);
   //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);   // FIXME
@@ -210,7 +213,7 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
   odom_pub_.publish(odom_msg_);
 }
 
-void BaseEstimatorRos::updateBaseFoot() // This is wrong!
+void BaseEstimatorRos::updateBaseFoot()
 {
     // Reset
     base_T_basefoot_.setIdentity();
@@ -222,7 +225,7 @@ void BaseEstimatorRos::updateBaseFoot() // This is wrong!
     // Create base_T_basefoot
     base_T_basefoot_.translation().x() = 0.0;
     base_T_basefoot_.translation().y() = 0.0;
-    base_T_basefoot_.translation().z() = -estimateHeight(); // This should be LEGS + integrated linear acceleration from the estimator
+    base_T_basefoot_.translation().z() = -estimateHeight();
 
     // Create odom_T_basefoot
     tmp_v_ =  odom_T_base_.translation();

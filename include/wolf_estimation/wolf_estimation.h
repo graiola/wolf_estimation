@@ -93,7 +93,7 @@ public:
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
                 const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
-                const bool &base_height_task = false, const bool &odom_task = false);
+                const bool &base_height_task = false, const bool &odom_task = false, const bool &imu_lin_task = false);
 
   ~BaseEstimator();
 
