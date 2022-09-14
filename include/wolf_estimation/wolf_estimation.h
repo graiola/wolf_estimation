@@ -207,6 +207,7 @@ private:
   Eigen::Vector3d tmp_vector3d_;
   Eigen::Vector6d tmp_vector6d_;
   Eigen::Affine3d tmp_affine3d_;
+  double prev_delta_z_;
 
 
 };

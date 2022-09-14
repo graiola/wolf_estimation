@@ -217,6 +217,7 @@ void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   odom_task_lambda_           = 10.0;   // default value
   imu_task_lambda_            = 10.0;   // default value
   postural_task_lambda_       = 0.0001; // default value
+  prev_delta_z_ = 0.0;
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
@@ -318,6 +319,10 @@ double BaseEstimator::estimateHeight() // FIXME This should be LEGS + integrated
   }
   if(feet_in_stance>=1)
     delta_z /= feet_in_stance;
+  else
+    delta_z = prev_delta_z_;
+
+  prev_delta_z_ = delta_z;
 
   return -delta_z;
 }
