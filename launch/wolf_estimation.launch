@@ -4,12 +4,12 @@
     <arg name="sensors" default="true" />
     <arg name="world_name" default="empty" />
 
-    <!-- <include file="$(find wolf_controller)/launch/wolf_controller_bringup.launch">
+    <include file="$(find wolf_controller)/launch/wolf_controller_bringup.launch">
         <arg name="world_name" value="$(arg world_name)" />
         <arg name="sensors" value="$(arg sensors)" />
         <arg name="robot_name" value="$(arg robot_name)" />
-        <arg name="plot_node_gui" value="true" />
-    </include>  -->
+        <arg name="rviz_gui" value="true" />
+    </include>
 
     <!-- Start the node -->
     <node name="wolf_estimation"               pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen" ns="$(arg robot_name)">
