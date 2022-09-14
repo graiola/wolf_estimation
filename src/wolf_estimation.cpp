@@ -118,8 +118,11 @@ void BaseEstimator::update(const double &dt)
         double z = estimateHeight();
         tmp_affine3d_.setIdentity();
         tmp_affine3d_.translation().z() = z;
-        base_height_task_->setReference(tmp_affine3d_);
-        base_height_task_->setLambda(base_height_task_lambda_);
+        for(unsigned int i=0; i<contact_names_.size(); i++)
+        {
+          base_height_task_[contact_names_[i]]->setReference(tmp_affine3d_);
+          base_height_task_[contact_names_[i]]->setLambda(base_height_task_lambda_);
+        }
       }
 
       // set external odometry
@@ -257,8 +260,9 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
   // Note: we expect that the external odometry task is defined wrt base_frame_id!
   odom_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("odom_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
 
-  // base height task (z)
-  base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("base_height_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
+  // base height tasks (z)
+  for(unsigned int i=0;i<contact_names_.size();i++)
+    base_height_task_[contact_names_[i]] = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(contact_names_[i]+"_height_task",q_,*robot_,contact_names_[i],base_frame_id_);
 
   // imu angular task (r,p,y)
   imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("imu_ang_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
@@ -272,7 +276,8 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
 
   if(base_height_task_active_)
   {
-    aggregated_tasks = aggregated_tasks + base_height_task_%id_Z;
+    for(unsigned int i=0;i<contact_names_.size();i++)
+      aggregated_tasks = aggregated_tasks + base_height_task_[contact_names_[i]]%id_Z;
     std::cout << CLASS_NAME << " activate base height task" << std::endl;
   }
 

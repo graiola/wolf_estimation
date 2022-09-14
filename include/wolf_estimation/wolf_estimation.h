@@ -192,7 +192,7 @@ private:
   OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
+  std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> base_height_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr odom_task_;
 
   bool odom_task_active_;
