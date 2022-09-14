@@ -43,6 +43,44 @@
 namespace wolf_estimation
 {
 
+template<class T>
+class Welford
+{
+public:
+  void add_value(T x) {
+    n++;
+    T delta = x - m;
+    m += delta / T(n);
+    T delta2 = x - m;
+    ss += delta * delta2;
+  }
+
+  T mean()
+  {
+    return m;
+  }
+
+  T var()
+  {
+    // Unbiased estimate
+    return ss / T(n - 1);
+  }
+
+  T sd()
+  {
+    // Standard deviation
+    return sqrt(ss / T(n - 1));
+  }
+
+private:
+  // Mean
+  T m = 0;
+  // Sum-of-squares
+  T ss = 0;
+  // N.
+  T n = 0;
+};
+
 class BaseEstimatorRos : public BaseEstimator
 {
 
@@ -68,6 +106,10 @@ public:
 
 private:
 
+  void publishOdom(const Eigen::Affine3d &pose, const Eigen::Matrix6d &pose_cov, const Eigen::Vector6d twist, const Eigen::Matrix6d &twist_cov);
+
+  void updateBaseFoot();
+
   std::shared_ptr<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces>> state_sub_;
   message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub_;
   message_filters::Subscriber<sensor_msgs::Imu> imu_sub_;
@@ -87,7 +129,18 @@ private:
   nav_msgs::Odometry odom_msg_;
   geometry_msgs::TransformStamped tf_msg_;
 
+  std::string basefoot_frame_id_;
   std::string odom_frame_id_;
+
+  bool publish_basefoot_;
+
+  // For basefoot
+  Eigen::Affine3d base_T_basefoot_;
+  Eigen::Affine3d odom_T_basefoot_;
+  Eigen::Affine3d odom_T_base_;
+  Eigen::Affine3d basefoot_T_odom_;
+  Eigen::Vector3d tmp_v_;
+  Eigen::Matrix3d tmp_R_;
 
 };
 

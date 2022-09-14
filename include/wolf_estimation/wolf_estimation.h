@@ -39,43 +39,34 @@
 namespace wolf_estimation
 {
 
-template<class T>
-class Welford
+typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
+typedef std::map<std::string,bool> contact_states_t;
+
+// FIXME move them
+inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 {
-public:
-  void add_value(T x) {
-    n++;
-    T delta = x - m;
-    m += delta / T(n);
-    T delta2 = x - m;
-    ss += delta * delta2;
-  }
+  rpy(0) = std::atan2(R(2,1),R(2,2));
+  rpy(1) = std::atan2(-R(2,0),std::sqrt(R(2,1)*R(2,1)+R(2,2)*R(2,2)));
+  rpy(2) = std::atan2(R(1,0),R(0,0));
+}
 
-  T mean()
-  {
-    return m;
-  }
+inline void rpyToRotTranspose(const double& roll, const double& pitch, const double& yaw, Eigen::Matrix3d& R)
+{
+  R.setZero();
 
-  T var()
-  {
-    // Unbiased estimate
-    return ss / T(n - 1);
-  }
+  double c_y = std::cos(yaw);
+  double s_y = std::sin(yaw);
 
-  T sd()
-  {
-    // Standard deviation
-    return sqrt(ss / T(n - 1));
-  }
+  double c_r = std::cos(roll);
+  double s_r = std::sin(roll);
 
-private:
-  // Mean
-  T m = 0;
-  // Sum-of-squares
-  T ss = 0;
-  // N.
-  T n = 0;
-};
+  double c_p = std::cos(pitch);
+  double s_p = std::sin(pitch);
+
+  R << c_p*c_y               ,  c_p*s_y                ,  -s_p,
+      s_r*s_p*c_y - c_r*s_y ,  s_r*s_p*s_y + c_r*c_y  ,  s_r*c_p,
+      c_r*s_p*c_y + s_r*s_y ,  c_r*s_p*s_y - s_r*c_y  ,  c_r*c_p;
+}
 
 class BaseEstimator
 {
@@ -98,14 +89,11 @@ public:
    */
   typedef std::shared_ptr<const BaseEstimator> ConstPtr;
 
-  typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
-  typedef std::map<std::string,bool> contact_states_t;
-
   BaseEstimator();
 
   BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
                 const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
-                const bool &basefoot_task = false, const bool &odom_task = false);
+                const bool &base_height_task = false, const bool &odom_task = false);
 
   ~BaseEstimator();
 
@@ -119,7 +107,7 @@ public:
 
   void setOdomTaskLambda(const double& lambda);
 
-  void setBaseFootTaskLambda(const double& lambda);
+  void setBaseHeightTaskLambda(const double& lambda);
 
   void setPosturalTaskLambda(const double& lambda);
 
@@ -149,7 +137,7 @@ public:
 
   double getImuTaskLambda() const;
 
-  double getBaseFootTaskLambda() const;
+  double getBaseHeightTaskLambda() const;
 
   double getPosturalTaskLambda() const;
 
@@ -166,7 +154,7 @@ public:
 protected:
 
   void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
-  void createSolver(const bool& basefoot_task = false, const bool& odom_task = false);
+  void createSolver(const bool& base_height_task = false, const bool& odom_task = false, const bool &imu_lin_task = false);
   double estimateHeight();
 
   unsigned int n_joints_;
@@ -204,14 +192,15 @@ private:
   OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
-  OpenSoT::tasks::velocity::Cartesian::Ptr basefoot_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr odom_task_;
 
   bool odom_task_active_;
-  bool basefoot_task_active_;
+  bool base_height_task_active_;
+  bool imu_lin_task_active_;
 
   double imu_task_lambda_;
-  double basefoot_task_lambda_;
+  double base_height_task_lambda_;
   double postural_task_lambda_;
   double odom_task_lambda_;
 
