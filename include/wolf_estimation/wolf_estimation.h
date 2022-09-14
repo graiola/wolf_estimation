@@ -155,7 +155,7 @@ protected:
 
   void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
   void createSolver(const bool& base_height_task = false, const bool& odom_task = false, const bool &imu_lin_task = false);
-  double estimateHeight();
+  double estimateBaseRelativeHeight();
 
   unsigned int n_joints_;
   Eigen::VectorXd q_meas_;
@@ -207,6 +207,7 @@ private:
   Eigen::Vector3d tmp_vector3d_;
   Eigen::Vector6d tmp_vector6d_;
   Eigen::Affine3d tmp_affine3d_;
+  Eigen::Affine3d tmp_affine3d_1_;
   double prev_delta_z_;
 
 

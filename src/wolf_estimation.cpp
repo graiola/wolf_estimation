@@ -115,7 +115,7 @@ void BaseEstimator::update(const double &dt)
       // set base height
       if(base_height_task_active_)
       {
-        double z = estimateHeight();
+        double z = estimateBaseRelativeHeight();
         tmp_affine3d_.setIdentity();
         tmp_affine3d_.translation().z() = z;
         for(unsigned int i=0; i<contact_names_.size(); i++)
@@ -303,18 +303,18 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
   solver_->setSolverID(CLASS_NAME);
 }
 
-double BaseEstimator::estimateHeight() // FIXME This should be LEGS + integrated linear acceleration from the estimator
+double BaseEstimator::estimateBaseRelativeHeight()
 {
-  // estimate z using the foot heights
+  // estimate the base relative height wrt the feet
   double delta_z = 0.0;
   int feet_in_stance = 0;
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
     if(contact_states_[contact_names_[i]])
     {
-      robot_->getPose(contact_names_[i],base_frame_id_,tmp_affine3d_);
+      robot_->getPose(contact_names_[i],base_frame_id_,tmp_affine3d_1_);
       feet_in_stance++;
-      delta_z += tmp_affine3d_.translation().z();
+      delta_z += tmp_affine3d_1_.translation().z();
     }
   }
   if(feet_in_stance>=1)

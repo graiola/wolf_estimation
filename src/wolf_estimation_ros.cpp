@@ -66,12 +66,24 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   if(!nh.getParam("contact_forces_topic", contact_forces_topic))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"contact_forces_topic not provided, using default value "<<contact_forces_topic);
 
+  bool activate_base_height_task = false;
+  if(!nh.getParam("activate_base_height_task", activate_base_height_task))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"activate_base_height_task not provided, using default value "<< (activate_base_height_task ? "true" : "false"));
+
+  bool activate_odom_task = false;
+  if(!nh.getParam("activate_odom_task", activate_base_height_task))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"activate_odom_task not provided, using default value "<< (activate_odom_task ? "true" : "false"));
+
+  bool activate_imu_linear_task = false;
+  if(!nh.getParam("activate_imu_linear_task", activate_imu_linear_task))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"activate_imu_linear_task not provided, using default value "<< (activate_imu_linear_task ? "true" : "false"));
+
   contact_names_      = contact_names;
   imu_frame_id_       = imu_frame_id;
   base_frame_id_      = base_frame_id;
   odom_frame_id_      = odom_frame_id;
   basefoot_frame_id_  = basefoot_frame_id;
-  publish_basefoot_   = false;
+  publish_basefoot_   = false; // FIXME this is not used yet but it will when merged with odom_publisher in wolf_navigation
 
   // Get the robot urdf and srdf from the ROS param server
   std::string urdf, srdf;
@@ -86,7 +98,7 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 
   createRobotModel(urdf,srdf);
 
-  createSolver(true);
+  createSolver(activate_base_height_task,activate_odom_task,activate_imu_linear_task);
 
 #ifdef LOGGER_ON
   rt_logger::RtLogger::getLogger().addPublisher("wolf_estimation/base_xyz",base_xyz_);
@@ -114,14 +126,14 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
 {
 
-  // Get the measured q and qdot and set them
+  // Get the measured q and qdot and save them
   for(unsigned int i =0;i<joints_msg->name.size();i++)
   {
     q_meas_(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
     qdot_meas_(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
   }
 
-  // initialize
+  // Initialize the time and estimator
   if(!isInitialized())
   {
     init(q_meas_,qdot_meas_);
@@ -172,8 +184,11 @@ void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_
 
     updateBaseFoot(base_pose_);
 
-    Eigen::Matrix6d pose_cov, twist_cov; // FIXME
-    // I have to compute odom_T_basefoot = odom_T_base * base_T_basefoot
+    // publishBaseFoot() FIXME ToDo
+
+    Eigen::Matrix6d pose_cov, twist_cov; // FIXME not used yet
+
+    // Publish: odom_T_basefoot = odom_T_base * base_T_basefoot
     publishOdom(odom_T_basefoot_,pose_cov,base_twist_,twist_cov);
   }
 
@@ -200,7 +215,6 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
   // This represents an estimate of a position and velocity in free space.
   // The pose in this message should be specified in the coordinate frame given by header.frame_id (in our case odom)
   // The twist in this message should be specified in the coordinate frame given by the child_frame_id (in our case the basefootprint)
-
   odom_msg_.header.seq          = tf_msg_.header.seq;
   odom_msg_.header.stamp        = tf_msg_.header.stamp;
   odom_msg_.header.frame_id     = tf_msg_.header.frame_id;
@@ -224,7 +238,7 @@ void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
     // Create base_T_basefoot
     base_T_basefoot_.translation().x() = 0.0;
     base_T_basefoot_.translation().y() = 0.0;
-    base_T_basefoot_.translation().z() = -estimateHeight();
+    base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
 
     // Create odom_T_basefoot
     tmp_v_ =  odom_T_base.translation();
