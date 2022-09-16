@@ -70,11 +70,12 @@ void BaseEstimator::reset()
   tmp_vector6d_.setZero();
   robot_->setFloatingBaseTwist(tmp_vector6d_);
 
+  base_twist_.setZero();
+
   imu_lin_acc_.setZero();
   imu_lin_vel_.setZero();
   imu_ang_vel_.setZero();
   qdot_.setZero();
-  qdot_meas_.setZero();
 
   initialized_ = false;
 

@@ -31,7 +31,7 @@ namespace wolf_estimation
 #define QUEUE_SIZE 100
 
 BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
-  :BaseEstimator(), publish_basefoot_(false)
+  :BaseEstimator(), publish_basefoot_(false), estimator_state_(IDLE)
 {
   // get ROS params
   std::vector<std::string> contact_names = {"lf_foot","lh_foot","rf_foot","rh_foot"};
@@ -61,6 +61,10 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   std::string imu_topic = "imu/data";
   if(!nh.getParam("imu_topic", imu_topic))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"imu_topic not provided, using default value "<<imu_topic);
+
+  std::string controller_state_topic = "controller_state";
+  if(!nh.getParam("controller_state_topic", controller_state_topic))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"controller_state_topic not provided, using default value "<<controller_state_topic);
 
   std::string contact_forces_topic = "contact_forces";
   if(!nh.getParam("contact_forces_topic", contact_forces_topic))
@@ -114,89 +118,116 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 
   t_ = t_prev_ = ros::Time::now();
 
+  // Connect to controller state
+  auto controller_state_msg = ros::topic::waitForMessage<wolf_msgs::ControllerState>(controller_state_topic,nh,ros::Duration(10.0)); // wait 10 sec
+  if(controller_state_msg)
+    controller_state_ = controller_state_msg->current_state;
+  else
+    throw std::runtime_error("No controller state message received, did you start the controller?");
+
+  controller_state_sub_ = nh.subscribe(controller_state_topic,QUEUE_SIZE,&BaseEstimatorRos::controllerStateCallback,this);
+
   odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom",QUEUE_SIZE);
 
   joint_state_sub_.subscribe(nh,joint_states_topic,QUEUE_SIZE);
   imu_sub_.subscribe(nh,imu_topic,QUEUE_SIZE);
   cf_sub_.subscribe(nh,contact_forces_topic,QUEUE_SIZE);
   state_sub_ = std::make_shared<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces> >(joint_state_sub_,imu_sub_,cf_sub_,QUEUE_SIZE);
-  state_sub_->registerCallback(boost::bind(&BaseEstimatorRos::callback,this,_1,_2,_3));
+  state_sub_->registerCallback(boost::bind(&BaseEstimatorRos::measurementsCallback,this,_1,_2,_3));
 }
 
-void BaseEstimatorRos::callback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
+void BaseEstimatorRos::measurementsCallback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
 {
 
-  // Get the measured q and qdot and save them
+  // Set the measured q and qdot
   for(unsigned int i =0;i<joints_msg->name.size();i++)
   {
     q_meas_(i+FLOATING_BASE_DOFS) = joints_msg->position[i];
     qdot_meas_(i+FLOATING_BASE_DOFS) = joints_msg->velocity[i];
   }
 
-  // Initialize the time and estimator
-  if(!isInitialized())
+  // set imu orientation
+  imu_quat_.w() = imu_msg->orientation.w;
+  imu_quat_.x() = imu_msg->orientation.x;
+  imu_quat_.y() = imu_msg->orientation.y;
+  imu_quat_.z() = imu_msg->orientation.z;
+
+  // set imu angular velocity
+  imu_ang_vel_.x() = imu_msg->angular_velocity.x;
+  imu_ang_vel_.y() = imu_msg->angular_velocity.y;
+  imu_ang_vel_.z() = imu_msg->angular_velocity.z;
+
+  // set imu linear acceleration
+  imu_lin_acc_.x() = imu_msg->linear_acceleration.x;
+  imu_lin_acc_.y() = imu_msg->linear_acceleration.y;
+  imu_lin_acc_.z() = imu_msg->linear_acceleration.z;
+
+  // Set contact state
+  for(unsigned int i=0; i<cf_msg->name.size(); i++)
   {
-    init(q_meas_,qdot_meas_);
-    t_ = t_prev_ = ros::Time::now();
-    return;
+    contact_forces_[cf_msg->name[i]].x() = cf_msg->contact_forces[i].force.x;
+    contact_forces_[cf_msg->name[i]].y() = cf_msg->contact_forces[i].force.y;
+    contact_forces_[cf_msg->name[i]].z() = cf_msg->contact_forces[i].force.z;
+    contact_states_[cf_msg->name[i]]     = cf_msg->contact[i];
   }
 
   t_ = ros::Time::now();
 
   double dt = t_.toSec() - t_prev_.toSec();
 
-  if(dt > 0.0)
+  if(dt > 0.0 && dt < 0.1)
   {
 
-    ROS_INFO_ONCE_NAMED(CLASS_NAME,"State estimation started!");
-
-    // set imu orientation
-    imu_quat_.w() = imu_msg->orientation.w;
-    imu_quat_.x() = imu_msg->orientation.x;
-    imu_quat_.y() = imu_msg->orientation.y;
-    imu_quat_.z() = imu_msg->orientation.z;
-
-    // set imu angular velocity
-    imu_ang_vel_.x() = imu_msg->angular_velocity.x;
-    imu_ang_vel_.y() = imu_msg->angular_velocity.y;
-    imu_ang_vel_.z() = imu_msg->angular_velocity.z;
-
-    // set imu linear acceleration
-    imu_lin_acc_.x() = imu_msg->linear_acceleration.x;
-    imu_lin_acc_.y() = imu_msg->linear_acceleration.y;
-    imu_lin_acc_.z() = imu_msg->linear_acceleration.z;
-
-    // Set contact state
-    for(unsigned int i=0; i<cf_msg->name.size(); i++)
+    switch(estimator_state_)
     {
-      contact_forces_[cf_msg->name[i]].x() = cf_msg->contact_forces[i].force.x;
-      contact_forces_[cf_msg->name[i]].y() = cf_msg->contact_forces[i].force.y;
-      contact_forces_[cf_msg->name[i]].z() = cf_msg->contact_forces[i].force.z;
-      contact_states_[cf_msg->name[i]]     = cf_msg->contact[i];
-    }
 
-    // Update estimator
-    update(dt);
+    case estimator_state_t::IDLE:
+      if(controller_state_ == "ACTIVE")
+         estimator_state_ = ACTIVE;
+      break;
+
+    case estimator_state_t::ACTIVE:
+      if(controller_state_ == "ACTIVE")
+      {
+        // Initialize the estimator
+        if(!isInitialized())
+          init(q_meas_,qdot_meas_);
+
+        // Update estimator
+        update(dt);
+      }
+      else
+      {
+        estimator_state_ = IDLE;
+        reset();
+      }
+      break;
+    }
 
     // Get xyz and rpy
     rotToRpy(base_pose_.linear(),base_rpy_);
     base_xyz_ = base_pose_.translation();
 
     updateBaseFoot(base_pose_);
-
-    // publishBaseFoot() FIXME ToDo
+    // publishBaseFoot() ToDo
 
     Eigen::Matrix6d pose_cov, twist_cov; // FIXME not used yet
-
     // Publish: odom_T_basefoot = odom_T_base * base_T_basefoot
     publishOdom(odom_T_basefoot_,pose_cov,base_twist_,twist_cov);
-  }
 
 #ifdef LOGGER_ON
-  rt_logger::RtLogger::getLogger().publish(t_);
+    rt_logger::RtLogger::getLogger().publish(t_);
 #endif
+  }
 
   t_prev_ = t_;
+}
+
+void BaseEstimatorRos::controllerStateCallback(const wolf_msgs::ControllerState::ConstPtr &state_msg)
+{
+  // Check flatline?
+  // MUTEX?
+  controller_state_ = state_msg->current_state;
 }
 
 void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Matrix6d &pose_cov, const Eigen::Vector6d twist, const Eigen::Matrix6d &twist_cov)
@@ -228,29 +259,29 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
 
 void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
 {
-    // Reset
-    base_T_basefoot_.setIdentity();
-    odom_T_basefoot_.setIdentity();
-    basefoot_T_odom_.setIdentity();
-    tmp_v_.setZero();
-    tmp_R_.setIdentity();
+  // Reset
+  base_T_basefoot_.setIdentity();
+  odom_T_basefoot_.setIdentity();
+  basefoot_T_odom_.setIdentity();
+  tmp_v_.setZero();
+  tmp_R_.setIdentity();
 
-    // Create base_T_basefoot
-    base_T_basefoot_.translation().x() = 0.0;
-    base_T_basefoot_.translation().y() = 0.0;
-    base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
+  // Create base_T_basefoot
+  base_T_basefoot_.translation().x() = 0.0;
+  base_T_basefoot_.translation().y() = 0.0;
+  base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
 
-    // Create odom_T_basefoot
-    tmp_v_ =  odom_T_base.translation();
-    tmp_v_(2) = tmp_v_(2) + base_T_basefoot_.translation().z();
-    double base_yaw   = std::atan2(odom_T_base.linear()(1,0),odom_T_base.linear()(0,0));
-    rpyToRotTranspose(0.0,0.0,base_yaw,tmp_R_);
-    tmp_v_ = - tmp_R_ * tmp_v_;
-    basefoot_T_odom_.translation().x() = tmp_v_(0);
-    basefoot_T_odom_.translation().y() = tmp_v_(1);
-    basefoot_T_odom_.translation().z() = tmp_v_(2);
-    basefoot_T_odom_.linear()          = tmp_R_;
-    odom_T_basefoot_ = basefoot_T_odom_.inverse();
+  // Create odom_T_basefoot
+  tmp_v_ =  odom_T_base.translation();
+  tmp_v_(2) = tmp_v_(2) + base_T_basefoot_.translation().z();
+  double base_yaw   = std::atan2(odom_T_base.linear()(1,0),odom_T_base.linear()(0,0));
+  rpyToRotTranspose(0.0,0.0,base_yaw,tmp_R_);
+  tmp_v_ = - tmp_R_ * tmp_v_;
+  basefoot_T_odom_.translation().x() = tmp_v_(0);
+  basefoot_T_odom_.translation().y() = tmp_v_(1);
+  basefoot_T_odom_.translation().z() = tmp_v_(2);
+  basefoot_T_odom_.linear()          = tmp_R_;
+  odom_T_basefoot_ = basefoot_T_odom_.inverse();
 }
 
 

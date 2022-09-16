@@ -36,6 +36,7 @@
 
 // WoLF msgs
 #include <wolf_msgs/ContactForces.h>
+#include <wolf_msgs/ControllerState.h>
 
 // WoLF estimation
 #include "wolf_estimation/wolf_estimation.h"
@@ -86,6 +87,8 @@ class BaseEstimatorRos : public BaseEstimator
 
 public:
 
+  enum estimator_state_t {IDLE=0,ACTIVE};
+
   const std::string CLASS_NAME = "BaseEstimatorRos";
 
   /**
@@ -100,9 +103,12 @@ public:
 
   BaseEstimatorRos(ros::NodeHandle &nh);
 
-  void callback(const sensor_msgs::JointState::ConstPtr& joints_msg,
-                const sensor_msgs::Imu::ConstPtr& imu_msg,
-                const wolf_msgs::ContactForces::ConstPtr& cf_msg);
+  void measurementsCallback(const sensor_msgs::JointState::ConstPtr& joints_msg,
+                            const sensor_msgs::Imu::ConstPtr& imu_msg,
+                            const wolf_msgs::ContactForces::ConstPtr& cf_msg);
+
+
+  void controllerStateCallback(const wolf_msgs::ControllerState::ConstPtr& state_msg);
 
 private:
 
@@ -114,6 +120,7 @@ private:
   message_filters::Subscriber<sensor_msgs::JointState> joint_state_sub_;
   message_filters::Subscriber<sensor_msgs::Imu> imu_sub_;
   message_filters::Subscriber<wolf_msgs::ContactForces> cf_sub_;
+  ros::Subscriber controller_state_sub_;
   ros::Publisher odom_pub_;
   tf2_ros::TransformBroadcaster tf_pub_;
   ros::Time t_;
@@ -133,6 +140,10 @@ private:
   std::string odom_frame_id_;
 
   bool publish_basefoot_;
+
+  std::string controller_state_;
+
+  estimator_state_t estimator_state_;
 
   // For basefoot
   Eigen::Affine3d base_T_basefoot_;
