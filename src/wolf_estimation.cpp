@@ -244,6 +244,7 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
     idx++;
   }
   std::list<unsigned int> id_Z     = {2};     // z
+  std::list<unsigned int> id_XY    = {0,1};   // xy
   std::list<unsigned int> id_XYZ   = {0,1,2}; // xyz
   std::list<unsigned int> id_RPY   = {3,4,5}; // r,p,y
 
@@ -318,12 +319,13 @@ double BaseEstimator::estimateBaseRelativeHeight()
       delta_z += tmp_affine3d_1_.translation().z();
     }
   }
-  if(feet_in_stance>=1)
+  if(delta_z > 0.0)
+  {
     delta_z /= feet_in_stance;
+    prev_delta_z_ = delta_z;
+  }
   else
     delta_z = prev_delta_z_;
-
-  prev_delta_z_ = delta_z;
 
   return -delta_z;
 }
