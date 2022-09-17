@@ -82,12 +82,17 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   if(!nh.getParam("activate_imu_linear_task", activate_imu_linear_task))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"activate_imu_linear_task not provided, using default value "<< (activate_imu_linear_task ? "true" : "false"));
 
-  contact_names_      = contact_names;
-  imu_frame_id_       = imu_frame_id;
-  base_frame_id_      = base_frame_id;
-  odom_frame_id_      = odom_frame_id;
-  basefoot_frame_id_  = basefoot_frame_id;
-  publish_basefoot_   = false; // FIXME this is not used yet but it will when merged with odom_publisher in wolf_navigation
+  bool twist_in_local_frame = true;
+  if(!nh.getParam("twist_in_local_frame", twist_in_local_frame))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"twist_in_local_frame not provided, using default value "<< (twist_in_local_frame ? "true" : "false"));
+
+  contact_names_          = contact_names;
+  imu_frame_id_           = imu_frame_id;
+  base_frame_id_          = base_frame_id;
+  odom_frame_id_          = odom_frame_id;
+  basefoot_frame_id_      = basefoot_frame_id;
+  publish_basefoot_       = false; // FIXME this is not used yet but it will when merged with odom_publisher in wolf_navigation
+  twist_in_local_frame_   = twist_in_local_frame;
 
   // Get the robot urdf and srdf from the ROS param server
   std::string urdf, srdf;

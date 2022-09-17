@@ -33,6 +33,7 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   :contact_names_(contact_names)
   ,imu_frame_id_(imu_name)
   ,base_frame_id_(base_name)
+  ,twist_in_local_frame_(true)
 {
   // create the robot model
   createRobotModel(robot_urdf,robot_srdf);
@@ -94,9 +95,13 @@ void BaseEstimator::update(const double &dt)
       imu_quat_.normalize();
       imu_pose_.linear() = imu_quat_.toRotationMatrix();
       imu_cov_inv_ = imu_cov_.inverse();
-      robot_->getPose(imu_frame_id_,tmp_affine3d_); // world_T_imu
+      if(twist_in_local_frame_) // If the imu angular velocities and linear accelerations are defined wrt the imu itself
+      {
+       robot_->getPose(imu_frame_id_,tmp_affine3d_); // world_T_imu
+       imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_;
+       imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_;
+      }
       // angular
-      //imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_; // If it is not aligned with world
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_ang_task_->setWeight(imu_cov_inv_);

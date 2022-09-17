@@ -182,6 +182,8 @@ protected:
   std::string imu_frame_id_;
   std::string base_frame_id_;
 
+  bool twist_in_local_frame_;
+
 private:
 
   bool initialized_;
