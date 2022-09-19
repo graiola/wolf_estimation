@@ -148,9 +148,8 @@ private:
   // For basefoot
   Eigen::Affine3d base_T_basefoot_;
   Eigen::Affine3d odom_T_basefoot_;
-  Eigen::Affine3d basefoot_T_odom_;
-  Eigen::Vector3d tmp_v_;
-  Eigen::Matrix3d tmp_R_;
+  Eigen::Matrix3d hf_R_base_;
+  Eigen::Matrix3d odom_R_hf_;
 
 };
 

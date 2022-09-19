@@ -262,26 +262,22 @@ void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
   // Reset
   base_T_basefoot_.setIdentity();
   odom_T_basefoot_.setIdentity();
-  basefoot_T_odom_.setIdentity();
-  tmp_v_.setZero();
-  tmp_R_.setIdentity();
+  hf_R_base_.setIdentity();
+  odom_R_hf_.setIdentity();
+
+  double base_yaw   = std::atan2(odom_T_base.linear()(1,0),odom_T_base.linear()(0,0));
+  odom_R_hf_ = Eigen::AngleAxisd(base_yaw,Eigen::Vector3d::UnitZ());
+
+  hf_R_base_ = odom_R_hf_.transpose() * odom_T_base.linear();
 
   // Create base_T_basefoot
   base_T_basefoot_.translation().x() = 0.0;
   base_T_basefoot_.translation().y() = 0.0;
   base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
+  base_T_basefoot_.linear() = hf_R_base_.transpose();
 
   // Create odom_T_basefoot
-  tmp_v_ =  odom_T_base.translation();
-  tmp_v_(2) = tmp_v_(2) + base_T_basefoot_.translation().z();
-  double base_yaw   = std::atan2(odom_T_base.linear()(1,0),odom_T_base.linear()(0,0));
-  rpyToRotTranspose(0.0,0.0,base_yaw,tmp_R_);
-  tmp_v_ = - tmp_R_ * tmp_v_;
-  basefoot_T_odom_.translation().x() = tmp_v_(0);
-  basefoot_T_odom_.translation().y() = tmp_v_(1);
-  basefoot_T_odom_.translation().z() = tmp_v_(2);
-  basefoot_T_odom_.linear()          = tmp_R_;
-  odom_T_basefoot_ = basefoot_T_odom_.inverse();
+  odom_T_basefoot_ = odom_T_base * base_T_basefoot_;
 }
 
 
