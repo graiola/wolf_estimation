@@ -72,7 +72,6 @@ void BaseEstimator::reset()
   robot_->setFloatingBaseTwist(tmp_vector6d_);
 
   base_twist_.setZero();
-
   imu_lin_acc_.setZero();
   imu_lin_vel_.setZero();
   imu_ang_vel_.setZero();
@@ -90,7 +89,7 @@ void BaseEstimator::update(const double &dt)
     if(dt > 0.0)
     {
       // update imu state
-      // orientation is defined wrt world (magnetometer)
+      // orientation (magnetometer)
       imu_pose_.translation().setZero();
       imu_quat_.normalize();
       imu_pose_.linear() = imu_quat_.toRotationMatrix();
@@ -101,16 +100,21 @@ void BaseEstimator::update(const double &dt)
        imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_;
        imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_;
       }
-      // angular
+      // angular (gyroscope)
+      //imu_ang_vel_filter_.setTimeStep(dt);
+      //imu_ang_vel_filter_.setOmega(2.0*M_PI*20.0); //FIXME
+      //imu_ang_vel_ = imu_ang_vel_filter_.process(imu_ang_vel_);
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_ang_task_->setWeight(imu_cov_inv_);
       imu_ang_task_->setLambda(imu_task_lambda_);
-      // linear
-      // https://www.ros.org/reps/rep-0145.html
+      // linear (accelerometer)
       if(imu_lin_task_active_)
       {
-        //imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g
+        //imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g https://www.ros.org/reps/rep-0145.html
+        //imu_lin_acc_filter_.setTimeStep(dt);
+        //imu_lin_acc_filter_.setOmega(2.0*M_PI*20.0); //FIXME
+        //imu_lin_acc_ = imu_lin_acc_filter_.process(imu_lin_acc_);
         imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // rotate to align with world
         tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
         imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
@@ -140,23 +144,20 @@ void BaseEstimator::update(const double &dt)
       }
 
       // set joint velocities to postural task
-      qdot_meas_filter_.setTimeStep(dt);
-      qdot_meas_filter_.setOmega(2.0*M_PI*20.0);
-      Eigen::VectorXd qdot_meas_filt = qdot_meas_filter_.process(qdot_meas_);
-      postural_task_->setReference(q_meas_,qdot_meas_filt);
+      //qdot_meas_filter_.setTimeStep(dt);
+      //qdot_meas_filter_.setOmega(2.0*M_PI*20.0); //FIXME
+      //qdot_meas_ = qdot_meas_filter_.process(qdot_meas_);
+      postural_task_->setReference(q_meas_,qdot_meas_);
       postural_task_->setLambda(postural_task_lambda_);
 
       // set contact state
+      double w = 0.0;
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
-        contact_force_filters_[contact_names_[i]].setTimeStep(dt);
-        contact_force_filters_[contact_names_[i]].setOmega(2.0*M_PI*20.0);
-        Eigen::Vector3d contact_force_filt = contact_force_filters_[contact_names_[i]].process(contact_forces_[contact_names_[i]]);
+        //contact_force_filters_[contact_names_[i]].setTimeStep(dt);
+        //contact_force_filters_[contact_names_[i]].setOmega(2.0*M_PI*20.0); // FIXME
         contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
-
-        tmp_vector3d_ << 0.0, 0.0, 1.0;
-        double w = std::abs(tmp_vector3d_.dot(contact_force_filt)/(robot_->getMass()*GRAVITY));
-
+        w = std::abs(contact_forces_[contact_names_[i]].z()/(robot_->getMass()*GRAVITY));
         contact_tasks_[contact_names_[i]]->setWeight(w);
       }
 

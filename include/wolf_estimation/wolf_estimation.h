@@ -200,7 +200,8 @@ private:
 
   std::map<std::string,XBot::Utils::SecondOrderFilter<Eigen::Vector3d> > contact_force_filters_;
   XBot::Utils::SecondOrderFilter<Eigen::VectorXd> qdot_meas_filter_;
-  XBot::Utils::SecondOrderFilter<Eigen::Vector6d> base_twist_filter_;
+  XBot::Utils::SecondOrderFilter<Eigen::Vector3d> imu_ang_vel_filter_;
+  XBot::Utils::SecondOrderFilter<Eigen::Vector3d> imu_lin_acc_filter_;
 
   bool odom_task_active_;
   bool base_height_task_active_;
