@@ -22,12 +22,12 @@
 namespace wolf_estimation
 {
 
-BaseEstimator::BaseEstimator()
+OdomEstimator::OdomEstimator()
 {
   initialized_ = false;
 }
 
-BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
+OdomEstimator::OdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
                              const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
                              const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
   :contact_names_(contact_names)
@@ -41,11 +41,11 @@ BaseEstimator::BaseEstimator(const std::string& robot_urdf, const std::string& r
   createSolver(base_height_task,odom_task,imu_lin_task);
 }
 
-BaseEstimator::~BaseEstimator()
+OdomEstimator::~OdomEstimator()
 {
 }
 
-void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
+void OdomEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
 {
   // initialize the q
   q_meas_ = q_ = q_init;
@@ -60,11 +60,9 @@ void BaseEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
   stack_->update(q_);
 
   initialized_ = true;
-
-  std::cout << CLASS_NAME << " initialization complete!" << std::endl;
 }
 
-void BaseEstimator::reset()
+void OdomEstimator::reset()
 {
   tmp_affine3d_.setIdentity();
   robot_->setFloatingBasePose(tmp_affine3d_);
@@ -78,11 +76,9 @@ void BaseEstimator::reset()
   qdot_.setZero();
 
   initialized_ = false;
-
-  std::cout << CLASS_NAME << " reset complete!" << std::endl;
 }
 
-void BaseEstimator::update(const double &dt)
+bool OdomEstimator::update(const double &dt)
 {
   if(initialized_)
   {
@@ -178,14 +174,20 @@ void BaseEstimator::update(const double &dt)
         robot_->getFloatingBaseTwist(base_twist_);
       }
       else
-        std::cout << CLASS_NAME << " can not solve!" << std::endl;
+        return false;
     }
     else
-      std::cout << CLASS_NAME << " dt has to be greater than zero!" << std::endl;
+      return false;
   }
+  return true;
 }
 
-void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf)
+void OdomEstimator::setTwistInLocalFrame(bool twist_in_local_frame)
+{
+  twist_in_local_frame_ = twist_in_local_frame;
+}
+
+void OdomEstimator::createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf)
 {
   // create the ModelInterface from XBot
   XBot::ConfigOptions opt;
@@ -242,7 +244,7 @@ void BaseEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   }
 }
 
-void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
+void OdomEstimator::createSolver(const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
 {
   base_height_task_active_ = base_height_task;
   odom_task_active_ = odom_task;
@@ -293,23 +295,14 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
   postural_task_ = std::make_shared<OpenSoT::tasks::velocity::Postural>(q_);
 
   if(base_height_task_active_)
-  {
     for(unsigned int i=0;i<contact_names_.size();i++)
       aggregated_tasks = aggregated_tasks + base_height_task_[contact_names_[i]]%id_Z;
-    std::cout << CLASS_NAME << " activate base height task" << std::endl;
-  }
 
   if(odom_task_active_)
-  {
     aggregated_tasks = aggregated_tasks + odom_task_;
-    std::cout << CLASS_NAME << " activate odom task" << std::endl;
-  }
 
   if(imu_lin_task_active_)
-  {
     aggregated_tasks = aggregated_tasks + imu_lin_task_;
-    std::cout << CLASS_NAME << " activate imu linear task" << std::endl;
-  }
 
   // define the stack
   stack_ /= aggregated_tasks + imu_ang_task_%id_RPY << postural_task_%id_joints;
@@ -320,7 +313,7 @@ void BaseEstimator::createSolver(const bool& base_height_task, const bool& odom_
   solver_->setSolverID(CLASS_NAME);
 }
 
-double BaseEstimator::estimateBaseRelativeHeight()
+double OdomEstimator::estimateBaseRelativeHeight()
 {
   // estimate the base relative height wrt the feet
   double delta_z = 0.0;
@@ -345,134 +338,134 @@ double BaseEstimator::estimateBaseRelativeHeight()
   return -delta_z;
 }
 
-bool BaseEstimator::isInitialized() const
+bool OdomEstimator::isInitialized() const
 {
   return initialized_;
 }
 
-unsigned int wolf_estimation::BaseEstimator::getNumberOfJoints() const
+unsigned int wolf_estimation::OdomEstimator::getNumberOfJoints() const
 {
   return n_joints_;
 }
 
-void BaseEstimator::setImuTaskLambda(const double &lambda)
+void OdomEstimator::setImuTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     imu_task_lambda_ = lambda;
 }
 
-void BaseEstimator::setOdomTaskLambda(const double &lambda)
+void OdomEstimator::setOdomTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     odom_task_lambda_ = lambda;
 }
 
-void BaseEstimator::setBaseHeightTaskLambda(const double &lambda)
+void OdomEstimator::setBaseHeightTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     base_height_task_lambda_ = lambda;
 }
 
-void BaseEstimator::setPosturalTaskLambda(const double &lambda)
+void OdomEstimator::setPosturalTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     postural_task_lambda_ = lambda;
 }
 
-void BaseEstimator::setOdomPose(const Eigen::Affine3d &odom_pose)
+void OdomEstimator::setOdomPose(const Eigen::Affine3d &odom_pose)
 {
   odom_pose_ = odom_pose;
 }
 
-void BaseEstimator::setContactForces(const contact_forces_t &contact_forces)
+void OdomEstimator::setContactForces(const contact_forces_t &contact_forces)
 {
   contact_forces_ = contact_forces;
 }
 
-void wolf_estimation::BaseEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
+void wolf_estimation::OdomEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
 {
   contact_forces_[contact_name] = contact_force;
 }
 
-void BaseEstimator::setContactStates(const contact_states_t &contact_states)
+void OdomEstimator::setContactStates(const contact_states_t &contact_states)
 {
   contact_states_ = contact_states;
 }
 
-void BaseEstimator::setContactState(const string &contact_name, const bool &contact_state)
+void OdomEstimator::setContactState(const string &contact_name, const bool &contact_state)
 {
   contact_states_[contact_name] = contact_state;
 }
 
-double BaseEstimator::getImuTaskLambda() const
+double OdomEstimator::getImuTaskLambda() const
 {
   return imu_task_lambda_;
 }
 
-double BaseEstimator::getBaseHeightTaskLambda() const
+double OdomEstimator::getBaseHeightTaskLambda() const
 {
   return base_height_task_lambda_;
 }
 
-double BaseEstimator::getPosturalTaskLambda() const
+double OdomEstimator::getPosturalTaskLambda() const
 {
   return postural_task_lambda_;
 }
 
-void BaseEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
+void OdomEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
 {
   imu_quat_ = imu_quat;
 }
 
-void BaseEstimator::setImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
+void OdomEstimator::setImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
 {
   imu_ang_vel_ = imu_ang_vel;
 }
 
-void BaseEstimator::setImuLinearAcceleration(const Eigen::Vector3d &imu_lin_acc)
+void OdomEstimator::setImuLinearAccelerations(const Eigen::Vector3d &imu_lin_acc)
 {
   imu_lin_acc_ = imu_lin_acc;
 }
 
-void BaseEstimator::setImuCovariance(const Eigen::Matrix6d &covariance)
+void OdomEstimator::setImuCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     imu_cov_ = covariance;
 }
 
-void BaseEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
+void OdomEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     odom_cov_ = covariance;
 }
 
-void BaseEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
+void OdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
 {
   if(q_meas.size() == n_joints_)
     q_meas_ = q_meas;
   else
-    std::cout << CLASS_NAME << " q_meas has a wrong size!" << std::endl;
+    throw std::runtime_error("q_meas has a wrong size!");
 }
 
-void BaseEstimator::setJointVelocity(const Eigen::VectorXd &qdot_meas)
+void OdomEstimator::setJointVelocity(const Eigen::VectorXd &qdot_meas)
 {
   if(qdot_meas.size() == n_joints_)
     qdot_meas_ = qdot_meas;
   else
-    std::cout << CLASS_NAME << " qdot_meas has a wrong size!" << std::endl;
+    throw std::runtime_error("qdot_meas has a wrong size!");
 }
 
-const Eigen::Affine3d &BaseEstimator::getBasePose() const
+const Eigen::Affine3d &OdomEstimator::getBasePose() const
 {
   return base_pose_;
 }
 
-const Eigen::Vector6d &BaseEstimator::getBaseTwist() const
+const Eigen::Vector6d &OdomEstimator::getBaseTwist() const
 {
   return base_twist_;
 }
 
-double BaseEstimator::getNormalizedContactForce(const std::string &contact_name)
+double OdomEstimator::getNormalizedContactForce(const std::string &contact_name)
 {
   return contact_forces_[contact_name].norm();
 }

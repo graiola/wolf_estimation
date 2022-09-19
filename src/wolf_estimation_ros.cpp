@@ -30,8 +30,8 @@ namespace wolf_estimation
 
 #define QUEUE_SIZE 100
 
-BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
-  :BaseEstimator(), publish_basefoot_(false), estimator_state_(IDLE)
+OdomEstimatorRos::OdomEstimatorRos(ros::NodeHandle& nh)
+  :OdomEstimator(), publish_basefoot_(false), estimator_state_(IDLE)
 {
   // get ROS params
   std::vector<std::string> contact_names = {"lf_foot","lh_foot","rf_foot","rh_foot"};
@@ -116,9 +116,9 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
 
   // DDynamic reconfigure
   ddr_server_.reset(new ddynamic_reconfigure::DDynamicReconfigure(nh));
-  ddr_server_->registerVariable<double>("set_imu_task_lambda",getImuTaskLambda(),boost::bind(&BaseEstimator::setImuTaskLambda,this,_1),"set_imu_task_lambda",0.0,1000.0);
-  ddr_server_->registerVariable<double>("set_base_height_task_lambda",getBaseHeightTaskLambda(),boost::bind(&BaseEstimator::setBaseHeightTaskLambda,this,_1),"set_base_height_task_lambda",0.0,1000.0);
-  ddr_server_->registerVariable<double>("set_postural_task_lambda",getPosturalTaskLambda(),boost::bind(&BaseEstimator::setPosturalTaskLambda,this,_1),"set_postural_task_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_imu_task_lambda",getImuTaskLambda(),boost::bind(&OdomEstimator::setImuTaskLambda,this,_1),"set_imu_task_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_base_height_task_lambda",getBaseHeightTaskLambda(),boost::bind(&OdomEstimator::setBaseHeightTaskLambda,this,_1),"set_base_height_task_lambda",0.0,1000.0);
+  ddr_server_->registerVariable<double>("set_postural_task_lambda",getPosturalTaskLambda(),boost::bind(&OdomEstimator::setPosturalTaskLambda,this,_1),"set_postural_task_lambda",0.0,1000.0);
   ddr_server_->publishServicesTopics();
 
   t_ = t_prev_ = ros::Time::now();
@@ -130,7 +130,7 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   else
     throw std::runtime_error("No controller state message received, did you start the controller?");
 
-  controller_state_sub_ = nh.subscribe(controller_state_topic,QUEUE_SIZE,&BaseEstimatorRos::controllerStateCallback,this);
+  controller_state_sub_ = nh.subscribe(controller_state_topic,QUEUE_SIZE,&OdomEstimatorRos::controllerStateCallback,this);
 
   odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom",QUEUE_SIZE);
 
@@ -138,10 +138,10 @@ BaseEstimatorRos::BaseEstimatorRos(ros::NodeHandle& nh)
   imu_sub_.subscribe(nh,imu_topic,QUEUE_SIZE);
   cf_sub_.subscribe(nh,contact_forces_topic,QUEUE_SIZE);
   state_sub_ = std::make_shared<message_filters::TimeSynchronizer<sensor_msgs::JointState,sensor_msgs::Imu,wolf_msgs::ContactForces> >(joint_state_sub_,imu_sub_,cf_sub_,QUEUE_SIZE);
-  state_sub_->registerCallback(boost::bind(&BaseEstimatorRos::measurementsCallback,this,_1,_2,_3));
+  state_sub_->registerCallback(boost::bind(&OdomEstimatorRos::measurementsCallback,this,_1,_2,_3));
 }
 
-void BaseEstimatorRos::measurementsCallback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
+void OdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::ConstPtr &joints_msg, const sensor_msgs::Imu::ConstPtr &imu_msg, const wolf_msgs::ContactForces::ConstPtr &cf_msg)
 {
 
   // Set the measured q and qdot
@@ -228,14 +228,14 @@ void BaseEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
   t_prev_ = t_;
 }
 
-void BaseEstimatorRos::controllerStateCallback(const wolf_msgs::ControllerState::ConstPtr &state_msg)
+void OdomEstimatorRos::controllerStateCallback(const wolf_msgs::ControllerState::ConstPtr &state_msg)
 {
   // Check flatline?
   // MUTEX?
   controller_state_ = state_msg->current_state;
 }
 
-void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Matrix6d &pose_cov, const Eigen::Vector6d twist, const Eigen::Matrix6d &twist_cov)
+void OdomEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Matrix6d &pose_cov, const Eigen::Vector6d twist, const Eigen::Matrix6d &twist_cov)
 {
   // Publish TF msg
   // The navigation stack uses tf to determine the robot's location in the world and relate sensor data to a static map.
@@ -262,7 +262,7 @@ void BaseEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
   odom_pub_.publish(odom_msg_);
 }
 
-void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
+void OdomEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
 {
   // Reset
   base_T_basefoot_.setIdentity();
@@ -280,6 +280,9 @@ void BaseEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
   base_T_basefoot_.translation().y() = 0.0;
   base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
   base_T_basefoot_.linear() = hf_R_base_.transpose();
+
+  std::cout << odom_T_base.translation().transpose() << std::endl;
+  std::cout << base_T_basefoot_.translation().transpose() << std::endl;
 
   // Create odom_T_basefoot
   odom_T_basefoot_ = odom_T_base * base_T_basefoot_;

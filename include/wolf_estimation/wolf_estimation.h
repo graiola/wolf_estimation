@@ -69,7 +69,7 @@ inline void rpyToRotTranspose(const double& roll, const double& pitch, const dou
       c_r*s_p*c_y + s_r*s_y ,  c_r*s_p*s_y - s_r*c_y  ,  c_r*c_p;
 }
 
-class BaseEstimator
+class OdomEstimator
 {
 
 public:
@@ -78,31 +78,33 @@ public:
   #define WORLD_FRAME_NAME "world"
   #define GRAVITY 9.81
 
-  const std::string CLASS_NAME = "BaseEstimator";
+  const std::string CLASS_NAME = "OdomEstimator";
 
   /**
-   * @brief Shared pointer to BaseEstimator
+   * @brief Shared pointer to OdomEstimator
    */
-  typedef std::shared_ptr<BaseEstimator> Ptr;
+  typedef std::shared_ptr<OdomEstimator> Ptr;
 
   /**
-   * @brief Shared pointer to const BaseEstimator
+   * @brief Shared pointer to const OdomEstimator
    */
-  typedef std::shared_ptr<const BaseEstimator> ConstPtr;
+  typedef std::shared_ptr<const OdomEstimator> ConstPtr;
 
-  BaseEstimator();
+  OdomEstimator();
 
-  BaseEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
+  OdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
                 const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
                 const bool &base_height_task = false, const bool &odom_task = false, const bool &imu_lin_task = false);
 
-  ~BaseEstimator();
+  ~OdomEstimator();
 
   void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
 
   void reset();
 
-  void update(const double& dt);
+  bool update(const double& dt);
+
+  void setTwistInLocalFrame(bool twist_in_local_frame);
 
   void setImuTaskLambda(const double& lambda);
 
@@ -118,7 +120,7 @@ public:
 
   void setImuAngularVelocities(const Eigen::Vector3d& imu_ang_vel);
 
-  void setImuLinearAcceleration(const Eigen::Vector3d& imu_lin_acc);
+  void setImuLinearAccelerations(const Eigen::Vector3d& imu_lin_acc);
 
   void setImuCovariance(const Eigen::Matrix6d& covariance);
 

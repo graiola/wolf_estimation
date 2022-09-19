@@ -38,7 +38,7 @@ int main(int argc, char **argv)
   ros::init(argc, argv, "wolf_estimation_node");
   ros::NodeHandle nh("~");
 
-  wolf_estimation::BaseEstimatorRos estimator(nh);
+  wolf_estimation::OdomEstimatorRos estimator(nh);
 
   ros::spin();
 

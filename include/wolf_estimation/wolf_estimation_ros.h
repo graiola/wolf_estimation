@@ -82,26 +82,26 @@ private:
   T n = 0;
 };
 
-class BaseEstimatorRos : public BaseEstimator
+class OdomEstimatorRos : public OdomEstimator
 {
 
 public:
 
   enum estimator_state_t {IDLE=0,ACTIVE};
 
-  const std::string CLASS_NAME = "BaseEstimatorRos";
+  const std::string CLASS_NAME = "OdomEstimatorRos";
 
   /**
-   * @brief Shared pointer to BaseEstimatorRos
+   * @brief Shared pointer to OdomEstimatorRos
    */
-  typedef std::shared_ptr<BaseEstimatorRos> Ptr;
+  typedef std::shared_ptr<OdomEstimatorRos> Ptr;
 
   /**
-   * @brief Shared pointer to const BaseEstimatorRos
+   * @brief Shared pointer to const OdomEstimatorRos
    */
-  typedef std::shared_ptr<const BaseEstimatorRos> ConstPtr;
+  typedef std::shared_ptr<const OdomEstimatorRos> ConstPtr;
 
-  BaseEstimatorRos(ros::NodeHandle &nh);
+  OdomEstimatorRos(ros::NodeHandle &nh);
 
   void measurementsCallback(const sensor_msgs::JointState::ConstPtr& joints_msg,
                             const sensor_msgs::Imu::ConstPtr& imu_msg,
