@@ -110,7 +110,6 @@ void BaseEstimator::update(const double &dt)
       // https://www.ros.org/reps/rep-0145.html
       if(imu_lin_task_active_)
       {
-        //imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_; // If it is not aligned with world
         //imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g
         imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // rotate to align with world
         tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
