@@ -168,7 +168,7 @@ void BaseEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
     contact_forces_[cf_msg->name[i]].x() = cf_msg->contact_forces[i].force.x;
     contact_forces_[cf_msg->name[i]].y() = cf_msg->contact_forces[i].force.y;
     contact_forces_[cf_msg->name[i]].z() = cf_msg->contact_forces[i].force.z;
-    contact_states_[cf_msg->name[i]]     = cf_msg->contact[i];
+    contact_states_[cf_msg->name[i]]     = cf_msg->des_contact[i];
   }
 
   t_ = ros::Time::now();
