@@ -32,6 +32,7 @@
 
 // XBot
 #include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
+#include <XBotInterface/Utils.h>
 
 // Std
 #include <math.h>
@@ -196,6 +197,10 @@ private:
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
   std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> base_height_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr odom_task_;
+
+  std::map<std::string,XBot::Utils::SecondOrderFilter<Eigen::Vector3d> > contact_force_filters_;
+  XBot::Utils::SecondOrderFilter<Eigen::VectorXd> qdot_meas_filter_;
+  XBot::Utils::SecondOrderFilter<Eigen::Vector6d> base_twist_filter_;
 
   bool odom_task_active_;
   bool base_height_task_active_;

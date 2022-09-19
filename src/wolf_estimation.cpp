@@ -140,21 +140,32 @@ void BaseEstimator::update(const double &dt)
       }
 
       // set joint velocities to postural task
-      postural_task_->setReference(q_meas_,qdot_meas_);
+      qdot_meas_filter_.setTimeStep(dt);
+      qdot_meas_filter_.setOmega(2.0*M_PI*20.0);
+      Eigen::VectorXd qdot_meas_filt = qdot_meas_filter_.process(qdot_meas_);
+      postural_task_->setReference(q_meas_,qdot_meas_filt);
       postural_task_->setLambda(postural_task_lambda_);
 
       // set contact state
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
+        contact_force_filters_[contact_names_[i]].setTimeStep(dt);
+        contact_force_filters_[contact_names_[i]].setOmega(2.0*M_PI*20.0);
+        Eigen::Vector3d contact_force_filt = contact_force_filters_[contact_names_[i]].process(contact_forces_[contact_names_[i]]);
         contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
-        contact_tasks_[contact_names_[i]]->setWeight(contact_forces_[contact_names_[i]].norm());
+
+        tmp_vector3d_ << 0.0, 0.0, 1.0;
+        double w = std::abs(tmp_vector3d_.dot(contact_force_filt)/(robot_->getMass()*GRAVITY));
+
+        contact_tasks_[contact_names_[i]]->setWeight(w);
       }
 
+      // update the robot model
       robot_->setJointPosition(q_);
       robot_->setJointVelocity(qdot_);
       robot_->update();
 
-      // Solve ik
+      // solve ik
       stack_->update(q_);
       if(solver_->solve(qdot_))
       {
@@ -164,7 +175,6 @@ void BaseEstimator::update(const double &dt)
         // Get new FB estimated pose and twist
         robot_->getFloatingBasePose(base_pose_);
         robot_->getFloatingBaseTwist(base_twist_);
-
       }
       else
         std::cout << CLASS_NAME << " can not solve!" << std::endl;
