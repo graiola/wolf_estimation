@@ -43,30 +43,11 @@ namespace wolf_estimation
 typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
 typedef std::map<std::string,bool> contact_states_t;
 
-// FIXME move them
 inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
 {
   rpy(0) = std::atan2(R(2,1),R(2,2));
   rpy(1) = std::atan2(-R(2,0),std::sqrt(R(2,1)*R(2,1)+R(2,2)*R(2,2)));
   rpy(2) = std::atan2(R(1,0),R(0,0));
-}
-
-inline void rpyToRotTranspose(const double& roll, const double& pitch, const double& yaw, Eigen::Matrix3d& R)
-{
-  R.setZero();
-
-  double c_y = std::cos(yaw);
-  double s_y = std::sin(yaw);
-
-  double c_r = std::cos(roll);
-  double s_r = std::sin(roll);
-
-  double c_p = std::cos(pitch);
-  double s_p = std::sin(pitch);
-
-  R << c_p*c_y               ,  c_p*s_y                ,  -s_p,
-      s_r*s_p*c_y - c_r*s_y ,  s_r*s_p*s_y + c_r*c_y  ,  s_r*c_p,
-      c_r*s_p*c_y + s_r*s_y ,  c_r*s_p*s_y - s_r*c_y  ,  c_r*c_p;
 }
 
 class OdomEstimator
@@ -98,7 +79,7 @@ public:
 
   ~OdomEstimator();
 
-  void init(Eigen::VectorXd& q_init, Eigen::VectorXd& qdot_init);
+  void init(const Eigen::VectorXd& q_init, const Eigen::VectorXd& qdot_init, const Eigen::Affine3d &pose_init = Eigen::Affine3d::Identity());
 
   void reset();
 
@@ -218,7 +199,7 @@ private:
   Eigen::Vector6d tmp_vector6d_;
   Eigen::Affine3d tmp_affine3d_;
   Eigen::Affine3d tmp_affine3d_1_;
-  double prev_delta_z_;
+  Eigen::Matrix3d tmp_matrix3d_;
 
 
 };

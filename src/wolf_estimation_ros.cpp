@@ -187,6 +187,12 @@ void OdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
     {
 
     case estimator_state_t::IDLE:
+
+      base_pose_.translation().x();
+      base_pose_.translation().y();
+      base_pose_.translation().z() = estimateBaseRelativeHeight();
+      base_pose_.linear() = imu_quat_.toRotationMatrix();
+
       if(controller_state_ == "ACTIVE")
          estimator_state_ = ACTIVE;
       break;
@@ -196,10 +202,11 @@ void OdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
       {
         // Initialize the estimator
         if(!isInitialized())
-          init(q_meas_,qdot_meas_);
+          init(q_meas_,qdot_meas_,base_pose_);
 
         // Update estimator
         update(dt);
+
       }
       else
       {
@@ -214,7 +221,6 @@ void OdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
     base_xyz_ = base_pose_.translation();
 
     updateBaseFoot(base_pose_);
-    // publishBaseFoot() ToDo
 
     Eigen::Matrix6d pose_cov, twist_cov; // FIXME not used yet
     // Publish: odom_T_basefoot = odom_T_base * base_T_basefoot
@@ -280,9 +286,6 @@ void OdomEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)
   base_T_basefoot_.translation().y() = 0.0;
   base_T_basefoot_.translation().z() = -estimateBaseRelativeHeight();
   base_T_basefoot_.linear() = hf_R_base_.transpose();
-
-  std::cout << odom_T_base.translation().transpose() << std::endl;
-  std::cout << base_T_basefoot_.translation().transpose() << std::endl;
 
   // Create odom_T_basefoot
   odom_T_basefoot_ = odom_T_base * base_T_basefoot_;

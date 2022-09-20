@@ -45,15 +45,21 @@ OdomEstimator::~OdomEstimator()
 {
 }
 
-void OdomEstimator::init(Eigen::VectorXd &q_init, Eigen::VectorXd &qdot_init)
+void OdomEstimator::init(const Eigen::VectorXd &q_init, const Eigen::VectorXd &qdot_init, const Eigen::Affine3d &pose_init)
 {
   // initialize the q
   q_meas_ = q_ = q_init;
   qdot_meas_ = qdot_ = qdot_init;
 
+  q_.segment(0,3) = pose_init.translation(); //xyz
+  tmp_matrix3d_ = pose_init.linear();
+  rotToRpy(tmp_matrix3d_,tmp_vector3d_);
+  q_.segment(3,3) = tmp_vector3d_; //rpy
+
   // update robot's state
   robot_->setJointPosition(q_);
   robot_->setJointVelocity(qdot_);
+  robot_->setFloatingBasePose(pose_init);
   robot_->update();
 
   // update the stack
@@ -235,7 +241,6 @@ void OdomEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   odom_task_lambda_           = 10.0;   // default value
   imu_task_lambda_            = 10.0;   // default value
   postural_task_lambda_       = 0.0001; // default value
-  prev_delta_z_ = 0.0;
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
@@ -327,13 +332,8 @@ double OdomEstimator::estimateBaseRelativeHeight()
       delta_z += tmp_affine3d_1_.translation().z();
     }
   }
-  if(delta_z > 0.0)
-  {
+  if(feet_in_stance!=0)
     delta_z /= feet_in_stance;
-    prev_delta_z_ = delta_z;
-  }
-  else
-    delta_z = prev_delta_z_;
 
   return -delta_z;
 }
