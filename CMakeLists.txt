@@ -41,7 +41,7 @@ endif()
 catkin_package(
   LIBRARIES wolf_estimation wolf_estimation_ros
   CATKIN_DEPENDS wolf_msgs
-  INCLUDE_DIRS)
+  INCLUDE_DIRS include)
 
 include_directories(
   include
