@@ -86,6 +86,15 @@ OdomEstimatorRos::OdomEstimatorRos(ros::NodeHandle& nh)
   if(!nh.getParam("twist_in_local_frame", twist_in_local_frame))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"twist_in_local_frame not provided, using default value "<< (twist_in_local_frame ? "true" : "false"));
 
+  bool publish_tf = true;
+  if(!nh.getParam("publish_tf", publish_tf))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"publish_tf not provided, using default value "<< (publish_tf ? "true" : "false"));
+
+  bool publish_odom = true;
+  if(!nh.getParam("publish_odom", publish_tf))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"publish_odom not provided, using default value "<< (publish_odom ? "true" : "false"));
+
+
   contact_names_          = contact_names;
   imu_frame_id_           = imu_frame_id;
   base_frame_id_          = base_frame_id;
@@ -93,6 +102,8 @@ OdomEstimatorRos::OdomEstimatorRos(ros::NodeHandle& nh)
   basefoot_frame_id_      = basefoot_frame_id;
   publish_basefoot_       = false; // FIXME this is not used yet but it will when merged with odom_publisher in wolf_navigation
   twist_in_local_frame_   = twist_in_local_frame;
+  publish_tf_             = publish_tf;
+  publish_odom_           = publish_odom;
 
   // Get the robot urdf and srdf from the ROS param server
   std::string urdf, srdf;
@@ -245,27 +256,33 @@ void OdomEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
 {
   // Publish TF msg
   // The navigation stack uses tf to determine the robot's location in the world and relate sensor data to a static map.
-  tf_msg_ = tf2::eigenToTransform(pose);
-  tf_msg_.header.seq      ++;
-  tf_msg_.header.stamp    = t_;
-  tf_msg_.header.frame_id = odom_frame_id_;
-  tf_msg_.child_frame_id  = basefoot_frame_id_;
-  tf_pub_.sendTransform(tf_msg_);
+  if(publish_tf_)
+  {
+    tf_msg_ = tf2::eigenToTransform(pose);
+    tf_msg_.header.seq      ++;
+    tf_msg_.header.stamp    = t_;
+    tf_msg_.header.frame_id = odom_frame_id_;
+    tf_msg_.child_frame_id  = basefoot_frame_id_;
+    tf_pub_.sendTransform(tf_msg_);
+  }
 
   // Publish odometry
   // The nav_msgs/Odometry message stores an estimate of the position and velocity of a robot in free space:
   // This represents an estimate of a position and velocity in free space.
   // The pose in this message should be specified in the coordinate frame given by header.frame_id (in our case odom)
   // The twist in this message should be specified in the coordinate frame given by the child_frame_id (in our case the basefootprint)
-  odom_msg_.header.seq          = tf_msg_.header.seq;
-  odom_msg_.header.stamp        = tf_msg_.header.stamp;
-  odom_msg_.header.frame_id     = tf_msg_.header.frame_id;
-  odom_msg_.child_frame_id      = tf_msg_.child_frame_id;
-  odom_msg_.pose.pose           = tf2::toMsg(pose);
-  odom_msg_.twist.twist         = tf2::toMsg(twist);
-  //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);   // FIXME
-  //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance); // FIXME
-  odom_pub_.publish(odom_msg_);
+  if(publish_odom_)
+  {
+    odom_msg_.header.seq          = tf_msg_.header.seq;
+    odom_msg_.header.stamp        = tf_msg_.header.stamp;
+    odom_msg_.header.frame_id     = tf_msg_.header.frame_id;
+    odom_msg_.child_frame_id      = tf_msg_.child_frame_id;
+    odom_msg_.pose.pose           = tf2::toMsg(pose);
+    odom_msg_.twist.twist         = tf2::toMsg(twist);
+    //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);   // FIXME
+    //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance); // FIXME
+    odom_pub_.publish(odom_msg_);
+  }
 }
 
 void OdomEstimatorRos::updateBaseFoot(const Eigen::Affine3d &odom_T_base)

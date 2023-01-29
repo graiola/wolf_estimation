@@ -167,6 +167,8 @@ protected:
   std::string base_frame_id_;
 
   bool twist_in_local_frame_;
+  bool publish_tf_;
+  bool publish_odom_;
 
 private:
 

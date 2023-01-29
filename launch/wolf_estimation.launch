@@ -1,18 +1,30 @@
 <?xml version="1.0" ?>
 <launch>
-    <arg name="robot_name" default="spot"/>
+    <param name="imu_frame_id"                  value="trunk_imu" />
+    <param name="base_frame_id"                 value="base_link" />
+    <param name="odom_frame_id"                 value="odom" />
+    <param name="joint_states_topic"            value="/joint_states"   />
+    <param name="imu_topic"                     value="/trunk_imu/data" />
+    <param name="contact_forces_topic"          value="/contact_forces" />
+    <param name="controller_state_topic"        value="/controller_state" />
+    <param name="activate_base_height_task"     value="false" />
+    <param name="activate_imu_linear_task"      value="false" />
+    <param name="publish_tf"                    value="true" />
+    <param name="publish_odom"                  value="true" />
 
     <!-- Start the node -->
     <node name="wolf_estimation"                    pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen" ns="$(arg robot_name)">
-        <param name="imu_frame_id"                  value="trunk_imu" />
-        <param name="base_frame_id"                 value="base_link" />
-        <param name="odom_frame_id"                 value="odom" />
-        <param name="joint_states_topic"            value="/$(arg robot_name)/joint_states"   />
-        <param name="imu_topic"                     value="/$(arg robot_name)/trunk_imu/data" />
-        <param name="contact_forces_topic"          value="/$(arg robot_name)/wolf_controller/contact_forces" />
-        <param name="controller_state_topic"        value="/$(arg robot_name)/wolf_controller/controller_state" />
-        <param name="activate_base_height_task"     value="false" />
-        <param name="activate_imu_linear_task"      value="false" />
+        <param name="imu_frame_id"                  value="$(arg imu_frame_id)" />
+        <param name="base_frame_id"                 value="$(arg base_frame_id)" />
+        <param name="odom_frame_id"                 value="$(arg odom_frame_id)" />
+        <param name="joint_states_topic"            value="$(arg joint_states_topic)"   />
+        <param name="imu_topic"                     value="$(arg imu_topic)" />
+        <param name="contact_forces_topic"          value="$(arg contact_forces_topic)" />
+        <param name="controller_state_topic"        value="$(arg controller_state_topic)" />
+        <param name="activate_base_height_task"     value="$(arg activate_base_height_task)"  />
+        <param name="activate_imu_linear_task"      value="$(arg activate_imu_linear_task)"  />
+        <param name="publish_tf"                    value="$(arg publish_tf)"  />
+        <param name="publish_odom"                  value="$(arg publish_odom)"  />
     </node>
 
 </launch>
