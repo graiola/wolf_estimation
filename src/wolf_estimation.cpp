@@ -178,6 +178,10 @@ bool OdomEstimator::update(const double &dt)
         // Get new FB estimated pose and twist
         robot_->getFloatingBasePose(base_pose_);
         robot_->getFloatingBaseTwist(base_twist_);
+
+        pose_welford_filt_.addValue(base_pose_);
+        twist_welford_filt_.addValue(base_twist_);
+
       }
       else
         return false;
@@ -463,6 +467,16 @@ const Eigen::Affine3d &OdomEstimator::getBasePose() const
 const Eigen::Vector6d &OdomEstimator::getBaseTwist() const
 {
   return base_twist_;
+}
+
+const Eigen::Matrix6d &OdomEstimator::getPoseCovariance()
+{
+  return pose_welford_filt_.getCovariance();
+}
+
+const Eigen::Matrix6d &OdomEstimator::getTwistCovariance()
+{
+  return twist_welford_filt_.getCovariance();
 }
 
 double OdomEstimator::getNormalizedContactForce(const std::string &contact_name)

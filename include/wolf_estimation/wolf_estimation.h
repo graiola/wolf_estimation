@@ -34,21 +34,14 @@
 #include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
 #include <XBotInterface/Utils.h>
 
-// Std
-#include <math.h>
+// WoLF estimation
+#include <wolf_estimation/utils.h>
 
 namespace wolf_estimation
 {
 
 typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
 typedef std::map<std::string,bool> contact_states_t;
-
-inline void rotToRpy(const Eigen::Matrix3d& R, Eigen::Vector3d& rpy)
-{
-  rpy(0) = std::atan2(R(2,1),R(2,2));
-  rpy(1) = std::atan2(-R(2,0),std::sqrt(R(2,1)*R(2,1)+R(2,2)*R(2,2)));
-  rpy(2) = std::atan2(R(1,0),R(0,0));
-}
 
 class OdomEstimator
 {
@@ -129,6 +122,10 @@ public:
 
   const Eigen::Vector6d& getBaseTwist() const;
 
+  const Eigen::Matrix6d& getPoseCovariance();
+
+  const Eigen::Matrix6d& getTwistCovariance();
+
   double getNormalizedContactForce(const std::string& contact_name);
 
   bool isInitialized() const;
@@ -203,6 +200,8 @@ private:
   Eigen::Affine3d tmp_affine3d_1_;
   Eigen::Matrix3d tmp_matrix3d_;
 
+  Welford6d pose_welford_filt_;
+  Welford6d twist_welford_filt_;
 
 };
 
