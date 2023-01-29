@@ -48,7 +48,7 @@ template<class T>
 class Welford
 {
 public:
-  void add_value(T x) {
+  void addValue(T x) {
     n++;
     T delta = x - m;
     m += delta / T(n);
@@ -80,6 +80,65 @@ private:
   T ss = 0;
   // N.
   T n = 0;
+};
+
+class Welford6d
+{
+public:
+
+  Welford6d()
+  {
+    w_.resize(6);
+    lin_.setZero();
+    rot_.setZero();
+  }
+
+  void addValue(const Eigen::Vector6d& v)
+  {
+    lin_ = v.head(3);
+    rot_ = v.tail(3);
+    w_[0].addValue(lin_.x());
+    w_[1].addValue(lin_.y());
+    w_[2].addValue(lin_.z());
+    w_[3].addValue(rot_.x());
+    w_[4].addValue(rot_.y());
+    w_[5].addValue(rot_.z());
+  }
+
+  void addValue(const Eigen::Affine3d& T)
+  {
+    lin_ = T.translation();
+    rotToRpy(T.linear(),rot_);
+    w_[0].addValue(lin_.x());
+    w_[1].addValue(lin_.y());
+    w_[2].addValue(lin_.z());
+    w_[3].addValue(rot_.x());
+    w_[4].addValue(rot_.y());
+    w_[5].addValue(rot_.z());
+  }
+
+  Eigen::Vector6d getMean()
+  {
+    Eigen::Vector6d mean;
+    mean.setZero();
+    for(unsigned int i=0; i < 6; i++)
+      mean(i) = w_[i].mean();
+    return mean;
+  }
+
+  Eigen::Matrix6d getCovariance()
+  {
+    Eigen::Matrix6d cov;
+    cov.setZero();
+    for(unsigned int i=0; i < 6; i++)
+      cov(i,i) = w_[i].var();
+    return cov;
+  }
+
+private:
+  std::vector<Welford<double> > w_;
+  Eigen::Vector3d lin_;
+  Eigen::Vector3d rot_;
 };
 
 class OdomEstimatorRos : public OdomEstimator
@@ -150,6 +209,9 @@ private:
   Eigen::Affine3d odom_T_basefoot_;
   Eigen::Matrix3d hf_R_base_;
   Eigen::Matrix3d odom_R_hf_;
+
+  Welford6d odom_w_;
+  Welford6d twist_w_;
 
 };
 

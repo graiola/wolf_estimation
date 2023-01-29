@@ -25,6 +25,24 @@
 using namespace rt_logger;
 #endif
 
+// NOTE: code taken from https://github.com/graiola/wolf_navigation/blob/master/wolf_navigation_utils/src/odom/odom_publisher.cpp
+namespace tf2 {
+void covarianceToEigen(const boost::array<double, 36>& in, Eigen::Matrix6d& out)
+{
+  //out = Eigen::Map<Eigen::Matrix<double,6,6> >(in.data());
+  for(unsigned int i=0;i<6;i++)
+    for(unsigned int j=0;j<6;j++)
+      out(i,j) = in[i*6 + j];
+}
+void eigenToCovariance(const Eigen::Matrix6d& in, boost::array<double, 36>& out)
+{
+  //out = Eigen::Map<Eigen::Matrix<double,6,6> >(in.data());
+  for(unsigned int i=0;i<6;i++)
+    for(unsigned int j=0;j<6;j++)
+      out[i*6 + j] = in(i,j);
+}
+}
+
 namespace wolf_estimation
 {
 
@@ -233,9 +251,11 @@ void OdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::Const
 
     updateBaseFoot(base_pose_);
 
-    Eigen::Matrix6d pose_cov, twist_cov; // FIXME not used yet
-    // Publish: odom_T_basefoot = odom_T_base * base_T_basefoot
-    publishOdom(odom_T_basefoot_,pose_cov,base_twist_,twist_cov);
+    odom_w_.addValue(odom_T_basefoot_);
+    twist_w_.addValue(base_twist_);
+
+    // FIXME publish: odom_T_basefoot = odom_T_base * base_T_basefoot
+    publishOdom(odom_T_basefoot_,odom_w_.getCovariance(),base_twist_,twist_w_.getCovariance());
 
 #ifdef LOGGER_ON
     rt_logger::RtLogger::getLogger().publish(t_);
@@ -279,8 +299,8 @@ void OdomEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen::Mat
     odom_msg_.child_frame_id      = tf_msg_.child_frame_id;
     odom_msg_.pose.pose           = tf2::toMsg(pose);
     odom_msg_.twist.twist         = tf2::toMsg(twist);
-    //tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);   // FIXME
-    //tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance); // FIXME
+    tf2::eigenToCovariance(pose_cov,odom_msg_.pose.covariance);
+    tf2::eigenToCovariance(twist_cov,odom_msg_.twist.covariance);
     odom_pub_.publish(odom_msg_);
   }
 }
