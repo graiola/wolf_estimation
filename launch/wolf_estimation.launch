@@ -1,19 +1,20 @@
 <?xml version="1.0" ?>
 <launch>
-    <param name="imu_frame_id"                  value="trunk_imu" />
-    <param name="base_frame_id"                 value="base_link" />
-    <param name="odom_frame_id"                 value="odom" />
-    <param name="joint_states_topic"            value="/joint_states"   />
-    <param name="imu_topic"                     value="/trunk_imu/data" />
-    <param name="contact_forces_topic"          value="/contact_forces" />
-    <param name="controller_state_topic"        value="/controller_state" />
-    <param name="activate_base_height_task"     value="false" />
-    <param name="activate_imu_linear_task"      value="false" />
-    <param name="publish_tf"                    value="true" />
-    <param name="publish_odom"                  value="true" />
+    <arg name="imu_frame_id"                  default="trunk_imu" />
+    <arg name="base_frame_id"                 default="base_link" />
+    <arg name="odom_frame_id"                 default="odom" />
+    <arg name="joint_states_topic"            default="/joint_states"   />
+    <arg name="imu_topic"                     default="/trunk_imu/data" />
+    <arg name="contact_forces_topic"          default="/contact_forces" />
+    <arg name="controller_state_topic"        default="/controller_state" />
+    <arg name="activate_base_height_task"     default="false" />
+    <arg name="activate_imu_linear_task"      default="false" />
+    <arg name="publish_tf"                    default="true" />
+    <arg name="publish_odom"                  default="true" />
+    <arg name="odom_topic"                    default="/odom" />
 
     <!-- Start the node -->
-    <node name="wolf_estimation"                    pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen" ns="$(arg robot_name)">
+    <node name="wolf_estimation" pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen">
         <param name="imu_frame_id"                  value="$(arg imu_frame_id)" />
         <param name="base_frame_id"                 value="$(arg base_frame_id)" />
         <param name="odom_frame_id"                 value="$(arg odom_frame_id)" />
@@ -25,6 +26,7 @@
         <param name="activate_imu_linear_task"      value="$(arg activate_imu_linear_task)"  />
         <param name="publish_tf"                    value="$(arg publish_tf)"  />
         <param name="publish_odom"                  value="$(arg publish_odom)"  />
+        <param name="odom_topic"                    value="$(arg odom_topic)"  />
     </node>
 
 </launch>

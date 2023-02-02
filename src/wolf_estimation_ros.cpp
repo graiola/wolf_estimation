@@ -94,6 +94,9 @@ OdomEstimatorRos::OdomEstimatorRos(ros::NodeHandle& nh)
   if(!nh.getParam("publish_odom", publish_tf))
     ROS_WARN_STREAM_NAMED(CLASS_NAME,"publish_odom not provided, using default value "<< (publish_odom ? "true" : "false"));
 
+  std::string odom_topic = "/odom";
+  if(!nh.getParam("odom_topic", odom_topic))
+    ROS_WARN_STREAM_NAMED(CLASS_NAME,"odom_topic not provided, using default value "<< odom_topic);
 
   contact_names_          = contact_names;
   imu_frame_id_           = imu_frame_id;
@@ -143,7 +146,7 @@ OdomEstimatorRos::OdomEstimatorRos(ros::NodeHandle& nh)
 
   controller_state_sub_ = nh.subscribe(controller_state_topic,QUEUE_SIZE,&OdomEstimatorRos::controllerStateCallback,this);
 
-  odom_pub_ = nh.advertise<nav_msgs::Odometry>("odom",QUEUE_SIZE);
+  odom_pub_ = nh.advertise<nav_msgs::Odometry>(odom_topic,QUEUE_SIZE);
 
   joint_state_sub_.subscribe(nh,joint_states_topic,QUEUE_SIZE);
   imu_sub_.subscribe(nh,imu_topic,QUEUE_SIZE);
