@@ -1,6 +1,7 @@
 #include "wolf_estimation/visual_odom_ros.h"
 
 using namespace wolf_estimation;
+using namespace wolf_controller_utils;
 
 Eigen::Vector6d weightedAverage(const Eigen::Vector6d& mean1, const Eigen::Vector6d mean2, const Eigen::Matrix6d& cov1, const Eigen::Matrix6d& cov2)
 {
@@ -22,23 +23,6 @@ Eigen::Matrix6d weightedAverage(const Eigen::Matrix6d& cov1, const Eigen::Matrix
   else
     out = (cov1 + cov2) / 4.0;
   return out;
-}
-
-namespace tf2 {
-void covarianceToEigen(const boost::array<double, 36>& in, Eigen::Matrix6d& out)
-{
-  //out = Eigen::Map<Eigen::Matrix<double,6,6> >(in.data());
-  for(unsigned int i=0;i<6;i++)
-    for(unsigned int j=0;j<6;j++)
-      out(i,j) = in[i*6 + j];
-}
-void eigenToCovariance(const Eigen::Matrix6d& in, boost::array<double, 36>& out)
-{
-  //out = Eigen::Map<Eigen::Matrix<double,6,6> >(in.data());
-  for(unsigned int i=0;i<6;i++)
-    for(unsigned int j=0;j<6;j++)
-      out[i*6 + j] = in(i,j);
-}
 }
 
 VisualEstimatorRos::VisualEstimatorRos(ros::NodeHandle &nh)
@@ -147,10 +131,10 @@ void VisualEstimatorRos::updateCamera(const unsigned int &camera_id, const nav_m
   camera_estimators_[camera_id]->setCameraTwist(tmp_vector6d_);
   camera_estimators_[camera_id]->setCameraPoseInOdom(tmp_isometry3d_);
 
-  tf2::covarianceToEigen(odom_msg->pose.covariance,tmp_matrix6d_);
+  wolf_controller_utils::covarianceToEigen(odom_msg->pose.covariance,tmp_matrix6d_);
   camera_estimators_[camera_id]->setCameraPoseCovariance(tmp_matrix6d_);
 
-  tf2::covarianceToEigen(odom_msg->twist.covariance,tmp_matrix6d_);
+  wolf_controller_utils::covarianceToEigen(odom_msg->twist.covariance,tmp_matrix6d_);
   camera_estimators_[camera_id]->setCameraTwistCovariance(tmp_matrix6d_);
 
   camera_estimators_[camera_id]->update();
@@ -193,8 +177,8 @@ void VisualEstimatorRos::publishOdom(const Eigen::Isometry3d &pose, const Eigen:
     //odom_msg_.twist.twist.linear.z   = 0.0; // basefootprint is on the ground
     //odom_msg_.twist.twist.angular.x  = 0.0; // no roll
     //odom_msg_.twist.twist.angular.y  = 0.0; // no pitch
-    tf2::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);
-    tf2::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance);
+    wolf_controller_utils::eigenToCovariance(pose_cov,odom_msg_out_.pose.covariance);
+    wolf_controller_utils::eigenToCovariance(twist_cov,odom_msg_out_.twist.covariance);
     odom_publisher_.publish(odom_msg_out_);
   }
   odom_pub_t_prev_ = odom_pub_t_;

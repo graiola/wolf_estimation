@@ -231,7 +231,7 @@ void RobotOdomEstimatorRos::measurementsCallback(const sensor_msgs::JointState::
     }
 
     // Get xyz and rpy
-    rotToRpy(base_pose_.linear(),base_rpy_);
+    wolf_controller_utils::rotToRpy(base_pose_.linear(),base_rpy_);
     base_xyz_ = base_pose_.translation();
 
     updateBaseFoot(base_pose_);
@@ -281,8 +281,8 @@ void RobotOdomEstimatorRos::publishOdom(const Eigen::Affine3d &pose, const Eigen
     odom_msg_.child_frame_id      = tf_msg_.child_frame_id;
     odom_msg_.pose.pose           = tf2::toMsg(pose);
     odom_msg_.twist.twist         = tf2::toMsg(twist);
-    eigenToCovariance(pose_cov,odom_msg_.pose.covariance);
-    eigenToCovariance(twist_cov,odom_msg_.twist.covariance);
+    wolf_controller_utils::eigenToCovariance(pose_cov,odom_msg_.pose.covariance);
+    wolf_controller_utils::eigenToCovariance(twist_cov,odom_msg_.twist.covariance);
     odom_pub_.publish(odom_msg_);
   }
 }

@@ -14,7 +14,7 @@
     <arg name="odom_topic"                    default="/odom" />
 
     <!-- Start the node -->
-    <node name="wolf_estimation" pkg="wolf_estimation" type="wolf_estimation_node" respawn="false" output="screen">
+    <node name="robot_odom_node" pkg="wolf_estimation"   type="robot_odom_node" respawn="false" output="screen">
         <param name="imu_frame_id"                  value="$(arg imu_frame_id)" />
         <param name="base_frame_id"                 value="$(arg base_frame_id)" />
         <param name="odom_frame_id"                 value="$(arg odom_frame_id)" />

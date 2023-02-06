@@ -19,6 +19,8 @@
 
 #include <wolf_estimation/robot_odom.h>
 
+using namespace wolf_controller_utils;
+
 namespace wolf_estimation
 {
 

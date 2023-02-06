@@ -34,14 +34,114 @@
 #include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
 #include <XBotInterface/Utils.h>
 
-// WoLF estimation
-#include <wolf_estimation/utils.h>
+// WoLF utils
+#include <wolf_controller_utils/filters.h>
+#include <wolf_controller_utils/geometry.h>
+#include <wolf_controller_utils/converters.h>
 
 namespace wolf_estimation
 {
 
 typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
 typedef std::map<std::string,bool> contact_states_t;
+
+template<class T>
+class Welford
+{
+public:
+  void addValue(T x) {
+    n++;
+    T delta = x - m;
+    m += delta / T(n);
+    T delta2 = x - m;
+    ss += delta * delta2;
+  }
+
+  T mean()
+  {
+    return m;
+  }
+
+  T var()
+  {
+    // Unbiased estimate
+    return ss / T(n - 1);
+  }
+
+  T sd()
+  {
+    // Standard deviation
+    return sqrt(ss / T(n - 1));
+  }
+
+private:
+  // Mean
+  T m = 0;
+  // Sum-of-squares
+  T ss = 0;
+  // N.
+  T n = 0;
+};
+
+class Welford6d
+{
+public:
+
+  Welford6d()
+  {
+    w_.resize(6);
+    lin_.setZero();
+    rot_.setZero();
+  }
+
+  void addValue(const Eigen::Vector6d& v)
+  {
+    lin_ = v.head(3);
+    rot_ = v.tail(3);
+    w_[0].addValue(lin_.x());
+    w_[1].addValue(lin_.y());
+    w_[2].addValue(lin_.z());
+    w_[3].addValue(rot_.x());
+    w_[4].addValue(rot_.y());
+    w_[5].addValue(rot_.z());
+  }
+
+  void addValue(const Eigen::Affine3d& T)
+  {
+    lin_ = T.translation();
+    wolf_controller_utils::rotToRpy(T.linear(),rot_);
+    w_[0].addValue(lin_.x());
+    w_[1].addValue(lin_.y());
+    w_[2].addValue(lin_.z());
+    w_[3].addValue(rot_.x());
+    w_[4].addValue(rot_.y());
+    w_[5].addValue(rot_.z());
+  }
+
+  const Eigen::Vector6d& getMean()
+  {
+    mean_.setZero();
+    for(unsigned int i=0; i < 6; i++)
+      mean_(i) = w_[i].mean();
+    return mean_;
+  }
+
+  const Eigen::Matrix6d& getCovariance()
+  {
+    cov_.setZero();
+    for(unsigned int i=0; i < 6; i++)
+      cov_(i,i) = w_[i].var();
+    return cov_;
+  }
+
+private:
+  std::vector<Welford<double> > w_;
+  Eigen::Vector3d lin_;
+  Eigen::Vector3d rot_;
+  Eigen::Vector6d mean_;
+  Eigen::Matrix6d cov_;
+};
+
 
 class RobotOdomEstimator
 {

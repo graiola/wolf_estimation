@@ -26,7 +26,8 @@ find_package(catkin REQUIRED COMPONENTS
     tf2_ros
     tf2_eigen
     message_filters
-    ddynamic_reconfigure)
+    ddynamic_reconfigure
+    wolf_controller_utils)
 # ADVR Packages
 find_package(OpenSoT REQUIRED)
 find_package(XBotInterface REQUIRED)
