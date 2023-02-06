@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2022 multidof
- * Author: Gennaro Raiola, Enrico Mingo Hoffman
+ * Copyright (C) 2022 Gennaro Raiola
+ * Author: Gennaro Raiola
  * email:  gennaro.raiola@gmail.com
  *
  * This program is free software: you can redistribute it and/or modify
@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef WOLF_ESTIMATION_H
-#define WOLF_ESTIMATION_H
+#ifndef ODOM_ESTIMATOR_H
+#define ODOM_ESTIMATOR_H
 
 // OpenSoT
 #include <OpenSoT/utils/AutoStack.h>
@@ -43,7 +43,7 @@ namespace wolf_estimation
 typedef std::map<std::string,Eigen::Vector3d> contact_forces_t;
 typedef std::map<std::string,bool> contact_states_t;
 
-class OdomEstimator
+class RobotOdomEstimator
 {
 
 public:
@@ -52,25 +52,25 @@ public:
   #define WORLD_FRAME_NAME "world"
   #define GRAVITY 9.81
 
-  const std::string CLASS_NAME = "OdomEstimator";
+  const std::string CLASS_NAME = "RobotOdomEstimator";
 
   /**
-   * @brief Shared pointer to OdomEstimator
+   * @brief Shared pointer to RobotOdomEstimator
    */
-  typedef std::shared_ptr<OdomEstimator> Ptr;
+  typedef std::shared_ptr<RobotOdomEstimator> Ptr;
 
   /**
-   * @brief Shared pointer to const OdomEstimator
+   * @brief Shared pointer to const RobotOdomEstimator
    */
-  typedef std::shared_ptr<const OdomEstimator> ConstPtr;
+  typedef std::shared_ptr<const RobotOdomEstimator> ConstPtr;
 
-  OdomEstimator();
+  RobotOdomEstimator();
 
-  OdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
+  RobotOdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
                 const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
                 const bool &base_height_task = false, const bool &odom_task = false, const bool &imu_lin_task = false);
 
-  ~OdomEstimator();
+  ~RobotOdomEstimator();
 
   void init(const Eigen::VectorXd& q_init, const Eigen::VectorXd& qdot_init, const Eigen::Affine3d &pose_init = Eigen::Affine3d::Identity());
 

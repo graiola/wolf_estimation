@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2022 multidof
- * Author: Gennaro Raiola, Enrico Mingo Hoffman
+ * Copyright (C) 2022 Gennaro Raiola
+ * Author: Gennaro Raiola
  * email:  gennaro.raiola@gmail.com
  *
  * This program is free software: you can redistribute it and/or modify
@@ -17,17 +17,17 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#include <wolf_estimation/wolf_estimation.h>
+#include <wolf_estimation/robot_odom.h>
 
 namespace wolf_estimation
 {
 
-OdomEstimator::OdomEstimator()
+RobotOdomEstimator::RobotOdomEstimator()
 {
   initialized_ = false;
 }
 
-OdomEstimator::OdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
+RobotOdomEstimator::RobotOdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
                              const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
                              const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
   :contact_names_(contact_names)
@@ -41,11 +41,11 @@ OdomEstimator::OdomEstimator(const std::string& robot_urdf, const std::string& r
   createSolver(base_height_task,odom_task,imu_lin_task);
 }
 
-OdomEstimator::~OdomEstimator()
+RobotOdomEstimator::~RobotOdomEstimator()
 {
 }
 
-void OdomEstimator::init(const Eigen::VectorXd &q_init, const Eigen::VectorXd &qdot_init, const Eigen::Affine3d &pose_init)
+void RobotOdomEstimator::init(const Eigen::VectorXd &q_init, const Eigen::VectorXd &qdot_init, const Eigen::Affine3d &pose_init)
 {
   // initialize the q
   q_meas_ = q_ = q_init;
@@ -68,7 +68,7 @@ void OdomEstimator::init(const Eigen::VectorXd &q_init, const Eigen::VectorXd &q
   initialized_ = true;
 }
 
-void OdomEstimator::reset()
+void RobotOdomEstimator::reset()
 {
   tmp_affine3d_.setIdentity();
   robot_->setFloatingBasePose(tmp_affine3d_);
@@ -84,7 +84,7 @@ void OdomEstimator::reset()
   initialized_ = false;
 }
 
-bool OdomEstimator::update(const double &dt)
+bool RobotOdomEstimator::update(const double &dt)
 {
   if(initialized_)
   {
@@ -192,12 +192,12 @@ bool OdomEstimator::update(const double &dt)
   return true;
 }
 
-void OdomEstimator::setTwistInLocalFrame(bool twist_in_local_frame)
+void RobotOdomEstimator::setTwistInLocalFrame(bool twist_in_local_frame)
 {
   twist_in_local_frame_ = twist_in_local_frame;
 }
 
-void OdomEstimator::createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf)
+void RobotOdomEstimator::createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf)
 {
   // create the ModelInterface from XBot
   XBot::ConfigOptions opt;
@@ -253,7 +253,7 @@ void OdomEstimator::createRobotModel(const std::string& robot_urdf, const std::s
   }
 }
 
-void OdomEstimator::createSolver(const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
+void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
 {
   base_height_task_active_ = base_height_task;
   odom_task_active_ = odom_task;
@@ -322,7 +322,7 @@ void OdomEstimator::createSolver(const bool& base_height_task, const bool& odom_
   solver_->setSolverID(CLASS_NAME);
 }
 
-double OdomEstimator::estimateBaseRelativeHeight()
+double RobotOdomEstimator::estimateBaseRelativeHeight()
 {
   // estimate the base relative height wrt the feet
   double delta_z = 0.0;
@@ -342,108 +342,108 @@ double OdomEstimator::estimateBaseRelativeHeight()
   return -delta_z;
 }
 
-bool OdomEstimator::isInitialized() const
+bool RobotOdomEstimator::isInitialized() const
 {
   return initialized_;
 }
 
-unsigned int wolf_estimation::OdomEstimator::getNumberOfJoints() const
+unsigned int wolf_estimation::RobotOdomEstimator::getNumberOfJoints() const
 {
   return n_joints_;
 }
 
-void OdomEstimator::setImuTaskLambda(const double &lambda)
+void RobotOdomEstimator::setImuTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     imu_task_lambda_ = lambda;
 }
 
-void OdomEstimator::setOdomTaskLambda(const double &lambda)
+void RobotOdomEstimator::setOdomTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     odom_task_lambda_ = lambda;
 }
 
-void OdomEstimator::setBaseHeightTaskLambda(const double &lambda)
+void RobotOdomEstimator::setBaseHeightTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     base_height_task_lambda_ = lambda;
 }
 
-void OdomEstimator::setPosturalTaskLambda(const double &lambda)
+void RobotOdomEstimator::setPosturalTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)
     postural_task_lambda_ = lambda;
 }
 
-void OdomEstimator::setOdomPose(const Eigen::Affine3d &odom_pose)
+void RobotOdomEstimator::setOdomPose(const Eigen::Affine3d &odom_pose)
 {
   odom_pose_ = odom_pose;
 }
 
-void OdomEstimator::setContactForces(const contact_forces_t &contact_forces)
+void RobotOdomEstimator::setContactForces(const contact_forces_t &contact_forces)
 {
   contact_forces_ = contact_forces;
 }
 
-void wolf_estimation::OdomEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
+void wolf_estimation::RobotOdomEstimator::setContactForce(const std::string &contact_name, const Eigen::Vector3d &contact_force)
 {
   contact_forces_[contact_name] = contact_force;
 }
 
-void OdomEstimator::setContactStates(const contact_states_t &contact_states)
+void RobotOdomEstimator::setContactStates(const contact_states_t &contact_states)
 {
   contact_states_ = contact_states;
 }
 
-void OdomEstimator::setContactState(const string &contact_name, const bool &contact_state)
+void RobotOdomEstimator::setContactState(const string &contact_name, const bool &contact_state)
 {
   contact_states_[contact_name] = contact_state;
 }
 
-double OdomEstimator::getImuTaskLambda() const
+double RobotOdomEstimator::getImuTaskLambda() const
 {
   return imu_task_lambda_;
 }
 
-double OdomEstimator::getBaseHeightTaskLambda() const
+double RobotOdomEstimator::getBaseHeightTaskLambda() const
 {
   return base_height_task_lambda_;
 }
 
-double OdomEstimator::getPosturalTaskLambda() const
+double RobotOdomEstimator::getPosturalTaskLambda() const
 {
   return postural_task_lambda_;
 }
 
-void OdomEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
+void RobotOdomEstimator::setImuOrientation(const Eigen::Quaterniond &imu_quat)
 {
   imu_quat_ = imu_quat;
 }
 
-void OdomEstimator::setImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
+void RobotOdomEstimator::setImuAngularVelocities(const Eigen::Vector3d &imu_ang_vel)
 {
   imu_ang_vel_ = imu_ang_vel;
 }
 
-void OdomEstimator::setImuLinearAccelerations(const Eigen::Vector3d &imu_lin_acc)
+void RobotOdomEstimator::setImuLinearAccelerations(const Eigen::Vector3d &imu_lin_acc)
 {
   imu_lin_acc_ = imu_lin_acc;
 }
 
-void OdomEstimator::setImuCovariance(const Eigen::Matrix6d &covariance)
+void RobotOdomEstimator::setImuCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     imu_cov_ = covariance;
 }
 
-void OdomEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
+void RobotOdomEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     odom_cov_ = covariance;
 }
 
-void OdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
+void RobotOdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
 {
   if(q_meas.size() == n_joints_)
     q_meas_ = q_meas;
@@ -451,7 +451,7 @@ void OdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
     throw std::runtime_error("q_meas has a wrong size!");
 }
 
-void OdomEstimator::setJointVelocity(const Eigen::VectorXd &qdot_meas)
+void RobotOdomEstimator::setJointVelocity(const Eigen::VectorXd &qdot_meas)
 {
   if(qdot_meas.size() == n_joints_)
     qdot_meas_ = qdot_meas;
@@ -459,27 +459,27 @@ void OdomEstimator::setJointVelocity(const Eigen::VectorXd &qdot_meas)
     throw std::runtime_error("qdot_meas has a wrong size!");
 }
 
-const Eigen::Affine3d &OdomEstimator::getBasePose() const
+const Eigen::Affine3d &RobotOdomEstimator::getBasePose() const
 {
   return base_pose_;
 }
 
-const Eigen::Vector6d &OdomEstimator::getBaseTwist() const
+const Eigen::Vector6d &RobotOdomEstimator::getBaseTwist() const
 {
   return base_twist_;
 }
 
-const Eigen::Matrix6d &OdomEstimator::getPoseCovariance()
+const Eigen::Matrix6d &RobotOdomEstimator::getPoseCovariance()
 {
   return pose_welford_filt_.getCovariance();
 }
 
-const Eigen::Matrix6d &OdomEstimator::getTwistCovariance()
+const Eigen::Matrix6d &RobotOdomEstimator::getTwistCovariance()
 {
   return twist_welford_filt_.getCovariance();
 }
 
-double OdomEstimator::getNormalizedContactForce(const std::string &contact_name)
+double RobotOdomEstimator::getNormalizedContactForce(const std::string &contact_name)
 {
   return contact_forces_[contact_name].norm();
 }

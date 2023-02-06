@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2022 multidof
- * Author: Gennaro Raiola, Enrico Mingo Hoffman
+ * Copyright (C) 2022 Gennaro Raiola
+ * Author: Gennaro Raiola, Federico Rollo
  * email:  gennaro.raiola@gmail.com
  *
  * This program is free software: you can redistribute it and/or modify
@@ -17,28 +17,34 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-// ROS
+/*
+ * @brief visual_odom_node.cpp
+ * Info about the odometry for the ROS navigation stack can be found here: http://wiki.ros.org/navigation/Tutorials/RobotSetup/Odom
+ */
+
 #include <ros/ros.h>
-#include <sensor_msgs/JointState.h>
-#include <sensor_msgs/Imu.h>
-#include <nav_msgs/Odometry.h>
-#include <message_filters/subscriber.h>
-#include <message_filters/time_synchronizer.h>
 #include <tf2/transform_datatypes.h>
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/transform_listener.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
 #include <tf2_eigen/tf2_eigen.h>
+#include <nav_msgs/Odometry.h>
 
-// WoLF msgs
-#include <wolf_msgs/ContactForces.h>
+#include "wolf_estimation/visual_odom_ros.h"
 
-// WoLF estimation
-#include "wolf_estimation/wolf_estimation_ros.h"
+#define NODE_NAME "visual_odom_node"
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
-  ros::init(argc, argv, "wolf_estimation_node");
-  ros::NodeHandle nh("~");
+  std::string ns = NODE_NAME;
 
-  wolf_estimation::OdomEstimatorRos estimator(nh);
+  ros::init(argc, argv, ns);
+
+  ros::NodeHandle n(ns); // load the relative namespace
+
+  wolf_estimation::VisualEstimatorRos estimator(n);
+  estimator.init();
 
   ros::spin();
 

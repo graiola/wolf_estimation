@@ -1,6 +1,6 @@
 /*
- * Copyright (C) 2022 multidof
- * Author: Gennaro Raiola, Enrico Mingo Hoffman
+ * Copyright (C) 2022 Gennaro Raiola
+ * Author: Gennaro Raiola
  * email:  gennaro.raiola@gmail.com
  *
  * This program is free software: you can redistribute it and/or modify
@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef WOLF_ESTIMATION_ROS_H
-#define WOLF_ESTIMATION_ROS_H
+#ifndef ODOM_ESTIMATOR_ROS_H
+#define ODOM_ESTIMATOR_ROS_H
 
 // ROS
 #include <ros/ros.h>
@@ -39,31 +39,31 @@
 #include <wolf_msgs/ControllerState.h>
 
 // WoLF estimation
-#include "wolf_estimation/wolf_estimation.h"
+#include "wolf_estimation/robot_odom.h"
 
 namespace wolf_estimation
 {
 
-class OdomEstimatorRos : public OdomEstimator
+class RobotOdomEstimatorRos : public RobotOdomEstimator
 {
 
 public:
 
   enum estimator_state_t {IDLE=0,ACTIVE};
 
-  const std::string CLASS_NAME = "OdomEstimatorRos";
+  const std::string CLASS_NAME = "RobotOdomEstimatorRos";
 
   /**
-   * @brief Shared pointer to OdomEstimatorRos
+   * @brief Shared pointer to RobotOdomEstimatorRos
    */
-  typedef std::shared_ptr<OdomEstimatorRos> Ptr;
+  typedef std::shared_ptr<RobotOdomEstimatorRos> Ptr;
 
   /**
-   * @brief Shared pointer to const OdomEstimatorRos
+   * @brief Shared pointer to const RobotOdomEstimatorRos
    */
-  typedef std::shared_ptr<const OdomEstimatorRos> ConstPtr;
+  typedef std::shared_ptr<const RobotOdomEstimatorRos> ConstPtr;
 
-  OdomEstimatorRos(ros::NodeHandle &nh);
+  RobotOdomEstimatorRos(ros::NodeHandle &nh);
 
   void measurementsCallback(const sensor_msgs::JointState::ConstPtr& joints_msg,
                             const sensor_msgs::Imu::ConstPtr& imu_msg,

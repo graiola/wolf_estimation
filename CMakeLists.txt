@@ -39,7 +39,11 @@ if (${rt_logger_FOUND})
 endif()
 
 catkin_package(
-  LIBRARIES wolf_estimation wolf_estimation_ros
+  LIBRARIES
+    robot_odom
+    robot_odom_ros
+    visual_odom
+    visual_odom_ros
   CATKIN_DEPENDS wolf_msgs
   INCLUDE_DIRS include)
 
@@ -52,15 +56,24 @@ include_directories(
   ${rt_logger_INCLUDE_DIRS})
 
 ## Libraries
-add_library(wolf_estimation src/wolf_estimation.cpp)
-target_link_libraries(wolf_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+add_library(robot_odom src/robot_odom.cpp)
+target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
 
-add_library(wolf_estimation_ros src/wolf_estimation_ros.cpp)
-target_link_libraries(wolf_estimation_ros wolf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+add_library(robot_odom_ros src/robot_odom_ros.cpp)
+target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+add_library(visual_odom src/visual_odom.cpp)
+target_link_libraries(visual_odom ${catkin_LIBRARIES})
+
+add_library(visual_odom_ros src/visual_odom_ros.cpp)
+target_link_libraries(visual_odom_ros visual_odom ${catkin_LIBRARIES})
 
 ## Binaries
-add_executable(wolf_estimation_node src/wolf_estimation_node.cpp)
-target_link_libraries(wolf_estimation_node wolf_estimation_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+add_executable(robot_odom_node src/robot_odom_node.cpp)
+target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+add_executable(visual_odom_node src/visual_odom_node.cpp)
+target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
@@ -73,7 +86,12 @@ install(DIRECTORY plotjuggler/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS wolf_estimation wolf_estimation_ros wolf_estimation_node
+install(TARGETS robot_odom
+                robot_odom_ros
+                robot_odom_node
+                visual_odom
+                visual_odom_ros
+                visual_odom_node
         ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
