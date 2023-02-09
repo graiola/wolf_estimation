@@ -32,6 +32,8 @@
 #include <message_filters/subscriber.h>
 #include <message_filters/time_synchronizer.h>
 
+#include <wolf_controller_utils/basefoot_estimator.h>
+
 #include "wolf_estimation/visual_odom.h"
 
 namespace wolf_estimation {
@@ -98,7 +100,7 @@ protected:
   Eigen::Isometry3d basefoot_T_base_;
 
   std::vector<VisualEstimator::Ptr> camera_estimators_;
-  BasefootEstimator basefoot_estimator_;
+  wolf_controller_utils::BasefootEstimator basefoot_estimator_;
 
   Eigen::Isometry3d tmp_isometry3d_;
   Eigen::Vector3d tmp_vector3d_;

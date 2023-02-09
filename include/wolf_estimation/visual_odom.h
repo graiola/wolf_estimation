@@ -98,39 +98,6 @@ private:
 
 };
 
-
-class BasefootEstimator
-{
-
-public:
-    BasefootEstimator();
-
-    void setContacts(const std::vector<bool> &foot_contacts, std::vector<double> &foot_height);
-
-    const Eigen::Isometry3d& getBasefootPoseInBase();
-
-    const Eigen::Isometry3d& getBasefootPoseInOdom();
-
-    void setBasePoseInOdom(const Eigen::Isometry3d& pose);
-
-    void update();
-
-private:
-    double estimateHeight();
-
-    std::vector<bool> foot_contacts_;
-    std::vector<double> foot_height_;
-    Eigen::Isometry3d base_T_basefoot_;
-    Eigen::Isometry3d odom_T_basefoot_;
-    Eigen::Isometry3d odom_T_base_;
-    Eigen::Isometry3d basefoot_T_odom_;
-
-    Eigen::Vector3d tmp_v_;
-    Eigen::Matrix3d tmp_R_;
-
-};
-
-
 } // namespace
 
 #endif
