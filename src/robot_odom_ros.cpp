@@ -110,13 +110,13 @@ RobotOdomEstimatorRos::RobotOdomEstimatorRos(ros::NodeHandle& nh)
 
   // Get the robot urdf and srdf from the ROS param server
   std::string urdf, srdf;
-  if(!nh.getParam("/robot_description",urdf)) // Get the robot description from the global namespace "/"
+  if(!nh.getParam("robot_description",urdf)) // Get the robot description
   {
-    throw std::runtime_error("No robot_description given in namespace /");
+    throw std::runtime_error("No robot_description given in namespace "+nh.getNamespace());
   }
-  if(!nh.getParam("/robot_description_semantic",srdf)) // Get the robot semantic description from the global namespace "/"
+  if(!nh.getParam("robot_description_semantic",srdf)) // Get the robot semantic description
   {
-    throw std::runtime_error("No robot_description_semantic given in namespace /");
+    throw std::runtime_error("No robot_description_semantic given in namespace "+nh.getNamespace());
   }
 
   createRobotModel(urdf,srdf);
