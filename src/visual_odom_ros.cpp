@@ -49,7 +49,7 @@ void VisualEstimatorRos::init()
   std::vector<std::string> contact_names;
   nh_.getParam("trackingcamera_topics", trackingcamera_topics);
   nh_.getParam("base_frame_id", base_frame_id);
-  nh_.getParam("basefoot_frame_id", base_frame_id);
+  nh_.getParam("basefoot_frame_id", basefoot_frame_id);
   nh_.getParam("odom_frame_id", odom_frame_id);
   nh_.getParam("twist_in_local_frame", twist_in_local_frame);
   nh_.getParam("contact_names", contact_names);
