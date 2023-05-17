@@ -47,6 +47,8 @@ void VisualEstimatorRos::init()
   bool initial_height_offset = false;
   bool publish_tf_odom = true;
   std::vector<std::string> contact_names;
+  std::string tf_prefix = "";
+  nh_.getParam("tf_prefix", tf_prefix);
   nh_.getParam("trackingcamera_topics", trackingcamera_topics);
   nh_.getParam("base_frame_id", base_frame_id);
   nh_.getParam("basefoot_frame_id", basefoot_frame_id);
@@ -57,9 +59,16 @@ void VisualEstimatorRos::init()
   nh_.getParam("odom_topic", odom_topic);
   nh_.getParam("publish_tf_odom", publish_tf_odom);
 
-  base_frame_id_            = base_frame_id;
-  basefoot_frame_id_        = basefoot_frame_id;
-  odom_frame_id_            = odom_frame_id;
+  // Check and fix tf_prefix
+  if(tf_prefix == "/")
+    tf_prefix = "";
+  else if (!tf_prefix.empty())
+    tf_prefix = tf_prefix + "/";
+
+  tf_prefix_                = tf_prefix;
+  base_frame_id_            = tf_prefix_ + base_frame_id;
+  basefoot_frame_id_        = tf_prefix_ + basefoot_frame_id;
+  odom_frame_id_            = tf_prefix_ + odom_frame_id;
   odom_topic_               = odom_topic;
   initial_height_offset_on_ = initial_height_offset;
   publish_tf_odom_          = publish_tf_odom;
@@ -238,8 +247,8 @@ void VisualEstimatorRos::multiCameraCallback(const nav_msgs::Odometry::ConstPtr&
 
   try
   {
-    camera_estimators_[0]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(odom_msg_0->child_frame_id,child_frame_id,ros::Time(0))));
-    camera_estimators_[1]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(odom_msg_1->child_frame_id,child_frame_id,ros::Time(0))));
+    camera_estimators_[0]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(tf_prefix_+odom_msg_0->child_frame_id,child_frame_id,ros::Time(0))));
+    camera_estimators_[1]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(tf_prefix_+odom_msg_1->child_frame_id,child_frame_id,ros::Time(0))));
   }
   catch (tf2::TransformException &ex)
   {
@@ -290,7 +299,7 @@ void VisualEstimatorRos::singleCameraCallback(const nav_msgs::Odometry::ConstPtr
 
   try
   {
-    camera_estimators_[0]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(odom_msg->child_frame_id,child_frame_id,ros::Time(0))));
+    camera_estimators_[0]->setBasePoseInCamera(tf2::transformToEigen(tf_buffer_.lookupTransform(tf_prefix_+odom_msg->child_frame_id,child_frame_id,ros::Time(0))));
   }
   catch (tf2::TransformException &ex)
   {

@@ -68,6 +68,7 @@ public:
 
 protected:
 
+  std::string tf_prefix_;
   std::string basefoot_frame_id_;
   std::string base_frame_id_;
   std::string odom_frame_id_;
