@@ -1,4 +1,5 @@
 #include "wolf_estimation/visual_odom_ros.h"
+#include <wolf_controller_utils/tools.h>
 
 using namespace wolf_estimation;
 using namespace wolf_controller_utils;
@@ -60,10 +61,7 @@ void VisualEstimatorRos::init()
   nh_.getParam("publish_tf_odom", publish_tf_odom);
 
   // Check and fix tf_prefix
-  if(tf_prefix == "/")
-    tf_prefix = "";
-  else if (!tf_prefix.empty())
-    tf_prefix = tf_prefix + "/";
+  fixTFprefix(tf_prefix);
 
   tf_prefix_                = tf_prefix;
   base_frame_id_            = tf_prefix_ + base_frame_id;
