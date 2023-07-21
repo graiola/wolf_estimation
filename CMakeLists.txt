@@ -41,6 +41,7 @@ endif()
 
 catkin_package(
   LIBRARIES
+    qp_estimation
     robot_odom
     robot_odom_ros
     visual_odom
@@ -57,6 +58,9 @@ include_directories(
   ${rt_logger_INCLUDE_DIRS})
 
 ## Libraries
+add_library(qp_estimation src/qp_estimation.cpp)
+target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+
 add_library(robot_odom src/robot_odom.cpp)
 target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
 
@@ -87,7 +91,8 @@ install(DIRECTORY plotjuggler/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS robot_odom
+install(TARGETS qp_estimation
+                robot_odom
                 robot_odom_ros
                 robot_odom_node
                 visual_odom
