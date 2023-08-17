@@ -354,6 +354,11 @@ unsigned int wolf_estimation::RobotOdomEstimator::getNumberOfJoints() const
   return n_joints_;
 }
 
+XBot::ModelInterface::Ptr RobotOdomEstimator::getRobotModel()
+{
+  return robot_;
+}
+
 void RobotOdomEstimator::setImuTaskLambda(const double &lambda)
 {
   if(lambda >= 0.0)

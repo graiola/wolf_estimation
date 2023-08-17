@@ -232,6 +232,8 @@ public:
 
   unsigned int getNumberOfJoints() const;
 
+  XBot::ModelInterface::Ptr getRobotModel();
+
 protected:
 
   void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
