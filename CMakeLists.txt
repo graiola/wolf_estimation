@@ -32,6 +32,7 @@ find_package(catkin REQUIRED COMPONENTS
 find_package(OpenSoT REQUIRED)
 find_package(XBotInterface REQUIRED)
 find_package(ModelInterfaceRBDL REQUIRED)
+find_package(pinocchio REQUIRED)
 find_package(rt_logger QUIET)
 
 if (${rt_logger_FOUND})
@@ -42,20 +43,31 @@ endif()
 catkin_package(
   LIBRARIES
     qp_estimation
+    kf_estimation
     robot_odom
     robot_odom_ros
     visual_odom
     visual_odom_ros
-  CATKIN_DEPENDS wolf_msgs
-  INCLUDE_DIRS include)
+  CATKIN_DEPENDS
+    wolf_msgs
+  DEPENDS
+    pinocchio
+  INCLUDE_DIRS
+    include
+    )
 
 include_directories(
   include
+  ${pinocchio_INCLUDE_DIRS}
   ${catkin_INCLUDE_DIRS}
   ${OpenSoT_INCLUDE_DIRS}
   ${XBotInterface_INCLUDE_DIRS}
   ${ModelInterfaceRBDL_INCLUDE_DIRS}
   ${rt_logger_INCLUDE_DIRS})
+
+link_directories(
+  ${pinocchio_LIBRARY_DIRS}
+)
 
 ## Libraries
 add_library(qp_estimation src/qp_estimation.cpp)
@@ -72,6 +84,10 @@ target_link_libraries(visual_odom ${catkin_LIBRARIES})
 
 add_library(visual_odom_ros src/visual_odom_ros.cpp)
 target_link_libraries(visual_odom_ros visual_odom ${catkin_LIBRARIES})
+
+add_library(kf_estimation src/kf_estimation.cpp)
+target_link_libraries(kf_estimation ${pinocchio_LIBRARIES} ${catkin_LIBRARIES})
+target_compile_definitions(kf_estimation PRIVATE ${PINOCCHIO_CFLAGS_OTHER})
 
 ## Binaries
 add_executable(robot_odom_node src/robot_odom_node.cpp)
@@ -98,6 +114,7 @@ install(TARGETS qp_estimation
                 visual_odom
                 visual_odom_ros
                 visual_odom_node
+                kf_estimation
         ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})

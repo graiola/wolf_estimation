@@ -18,6 +18,7 @@
   <depend>message_filters</depend>
   <depend>ddynamic_reconfigure</depend>
   <depend>wolf_controller_utils</depend>
+  <depend>pinocchio</depend>
   <depend condition="$rt_logger_FOUND == True">rt_logger</depend>
 
 </package>
