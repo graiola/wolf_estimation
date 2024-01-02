@@ -156,12 +156,17 @@ bool RobotOdomEstimator::update(const double &dt)
 
       // set contact state
       double w = 0.0;
+      double nominal_force_z = (robot_->getMass()*GRAVITY)/4.0;
+      int nominal_number_of_stance_legs = 2; // TROT
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
         //contact_force_filters_[contact_names_[i]].setTimeStep(dt);
         //contact_force_filters_[contact_names_[i]].setOmega(2.0*M_PI*20.0); // FIXME
         contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
-        w = std::abs(contact_forces_[contact_names_[i]].z()/(robot_->getMass()*GRAVITY));
+        //w = std::abs(contact_forces_[contact_names_[i]].z()/(robot_->getMass()*GRAVITY));
+        double force_z = std::abs(contact_forces_[contact_names_[i]].z());
+        double argument = (force_z-nominal_number_of_stance_legs*nominal_force_z)/(nominal_force_z);
+        w = std::exp(-0.5 * (argument*argument));
         contact_tasks_[contact_names_[i]]->setWeight(w);
       }
 
