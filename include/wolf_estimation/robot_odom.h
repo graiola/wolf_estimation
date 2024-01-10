@@ -200,6 +200,8 @@ public:
 
   void setOdomCovariance(const Eigen::Matrix6d& covariance);
 
+  void setBaseHeightTaskWeight(const double& weight);
+
   void setJointPosition(const Eigen::VectorXd& q_meas);
 
   void setJointVelocity(const Eigen::VectorXd& qdot_meas);
@@ -258,6 +260,7 @@ protected:
   Eigen::Vector3d imu_lin_vel_;
   Eigen::Matrix6d imu_cov_;
   Eigen::Matrix6d imu_cov_inv_;
+  double base_height_task_weight_;
 
   contact_forces_t contact_forces_;
   contact_states_t contact_states_;

@@ -130,11 +130,13 @@ bool RobotOdomEstimator::update(const double &dt)
       {
         double z = estimateBaseRelativeHeight();
         tmp_affine3d_.setIdentity();
-        tmp_affine3d_.translation().z() = z;
+        tmp_affine3d_.translation().z() = -z;
         for(unsigned int i=0; i<contact_names_.size(); i++)
         {
+          base_height_task_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
           base_height_task_[contact_names_[i]]->setReference(tmp_affine3d_);
           base_height_task_[contact_names_[i]]->setLambda(base_height_task_lambda_);
+          base_height_task_[contact_names_[i]]->setWeight(base_height_task_weight_);
         }
       }
 
@@ -248,7 +250,7 @@ void RobotOdomEstimator::createRobotModel(const std::string& robot_urdf, const s
   odom_pose_.setIdentity();
   odom_cov_.setIdentity();
   odom_cov_inv_.setIdentity();
-  base_height_task_lambda_    = 10.0;  // default value
+  base_height_task_lambda_    = 1.0;    // default value
   odom_task_lambda_           = 10.0;   // default value
   imu_task_lambda_            = 10.0;   // default value
   postural_task_lambda_       = 0.0001; // default value
@@ -288,9 +290,9 @@ void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& 
     contact_tasks_[contact_names_[i]]->setLambda(0.0); // mandatory value
   }
   OpenSoT::tasks::Aggregated::Ptr aggregated_tasks;
-  aggregated_tasks = std::make_shared<OpenSoT::tasks::Aggregated>(contact_tasks_[contact_names_[0]]%id_XYZ,q_.size());
+  aggregated_tasks = std::make_shared<OpenSoT::tasks::Aggregated>(contact_tasks_[contact_names_[0]]%id_XY,q_.size());
   for(unsigned int i=1;i<contact_names_.size();i++)
-    aggregated_tasks = aggregated_tasks + contact_tasks_[contact_names_[i]]%id_XYZ;
+    aggregated_tasks = aggregated_tasks + contact_tasks_[contact_names_[i]]%id_XY;
 
   // external odometry task (x,y,z,r,p,y)
   // Note: we expect that the external odometry task is defined wrt base_frame_id!
@@ -453,6 +455,12 @@ void RobotOdomEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     odom_cov_ = covariance;
+}
+
+void RobotOdomEstimator::setBaseHeightTaskWeight(const double &weight)
+{
+  if(weight >= 0)
+    base_height_task_weight_ = weight;
 }
 
 void RobotOdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
