@@ -248,7 +248,8 @@ void RobotOdomEstimator::createRobotModel(const std::string& robot_urdf, const s
   odom_pose_.setIdentity();
   odom_cov_.setIdentity();
   odom_cov_inv_.setIdentity();
-  base_height_task_lambda_    = 100.0;    // default value
+  base_height_task_weight_    = 1.0;
+  base_height_task_lambda_    = 100.0;   // default value
   odom_task_lambda_           = 10.0;    // default value
   imu_task_lambda_            = 10.0;    // default value
   postural_task_lambda_       = 0.001;   // default value
