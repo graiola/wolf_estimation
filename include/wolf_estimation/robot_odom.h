@@ -167,8 +167,9 @@ public:
   RobotOdomEstimator();
 
   RobotOdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf, const std::vector<std::string>& contact_names,
-                const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
-                const bool &base_height_task = false, const bool &odom_task = false, const bool &imu_lin_task = false);
+                     const std::string& imu_name = "imu_link", const std::string& base_name = "base_link",
+                     const bool &base_height_task = false, const bool &odom_task = false, const bool &imu_lin_task = false,
+                     const std::string& solver_id = "robot_odom_estimator");
 
   ~RobotOdomEstimator();
 
@@ -199,6 +200,8 @@ public:
   void setImuCovariance(const Eigen::Matrix6d& covariance);
 
   void setOdomCovariance(const Eigen::Matrix6d& covariance);
+
+  void setBaseHeightTaskWeight(const double& weight);
 
   void setJointPosition(const Eigen::VectorXd& q_meas);
 
@@ -234,6 +237,9 @@ public:
 
   XBot::ModelInterface::Ptr getRobotModel();
 
+  void setCutoffFreqQdotFilter(const double& hz);
+
+
 protected:
 
   void createRobotModel(const std::string& robot_urdf, const std::string& robot_srdf);
@@ -258,6 +264,7 @@ protected:
   Eigen::Vector3d imu_lin_vel_;
   Eigen::Matrix6d imu_cov_;
   Eigen::Matrix6d imu_cov_inv_;
+  double base_height_task_weight_;
 
   contact_forces_t contact_forces_;
   contact_states_t contact_states_;
@@ -270,7 +277,6 @@ protected:
   bool publish_odom_;
 
 private:
-
   bool initialized_;
   XBot::ModelInterface::Ptr robot_;
   OpenSoT::AutoStack::Ptr stack_;
@@ -279,13 +285,10 @@ private:
   OpenSoT::tasks::velocity::Postural::Ptr postural_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_ang_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr imu_lin_task_;
-  std::map<std::string,OpenSoT::tasks::velocity::Cartesian::Ptr> base_height_task_;
+  OpenSoT::tasks::velocity::Cartesian::Ptr base_height_task_;
   OpenSoT::tasks::velocity::Cartesian::Ptr odom_task_;
 
-  std::map<std::string,XBot::Utils::SecondOrderFilter<Eigen::Vector3d> > contact_force_filters_;
-  XBot::Utils::SecondOrderFilter<Eigen::VectorXd> qdot_meas_filter_;
-  XBot::Utils::SecondOrderFilter<Eigen::Vector3d> imu_ang_vel_filter_;
-  XBot::Utils::SecondOrderFilter<Eigen::Vector3d> imu_lin_acc_filter_;
+  XBot::Utils::SecondOrderFilter<Eigen::VectorXd> qdot_filter_;
 
   bool odom_task_active_;
   bool base_height_task_active_;
@@ -304,6 +307,11 @@ private:
 
   Welford6d pose_welford_filt_;
   Welford6d twist_welford_filt_;
+
+  std::string solver_id_;
+
+  double cutoff_freq_;
+
 
 };
 

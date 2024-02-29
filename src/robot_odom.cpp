@@ -30,12 +30,16 @@ RobotOdomEstimator::RobotOdomEstimator()
 }
 
 RobotOdomEstimator::RobotOdomEstimator(const std::string& robot_urdf, const std::string& robot_srdf,
-                             const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
-                             const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task)
+                                       const std::vector<std::string>& contact_names, const std::string& imu_name, const std::string& base_name,
+                                       const bool& base_height_task, const bool& odom_task, const bool& imu_lin_task,
+                                       const std::string& solver_id)
   :contact_names_(contact_names)
   ,imu_frame_id_(imu_name)
   ,base_frame_id_(base_name)
   ,twist_in_local_frame_(true)
+  ,initialized_(false)
+  ,solver_id_(solver_id)
+  ,cutoff_freq_(100.0)
 {
   // create the robot model
   createRobotModel(robot_urdf,robot_srdf);
@@ -67,6 +71,13 @@ void RobotOdomEstimator::init(const Eigen::VectorXd &q_init, const Eigen::Vector
   // update the stack
   stack_->update(q_);
 
+  // initialize variables
+  base_pose_ = pose_init;
+  base_twist_.setZero();
+
+  // initialize filter
+  //qdot_filter_.reset(qdot_);
+
   initialized_ = true;
 }
 
@@ -90,6 +101,7 @@ bool RobotOdomEstimator::update(const double &dt)
 {
   if(initialized_)
   {
+
     if(dt > 0.0)
     {
       // update imu state
@@ -100,27 +112,25 @@ bool RobotOdomEstimator::update(const double &dt)
       imu_cov_inv_ = imu_cov_.inverse();
       if(twist_in_local_frame_) // If the imu angular velocities and linear accelerations are defined wrt the imu itself
       {
-       robot_->getPose(imu_frame_id_,tmp_affine3d_); // world_T_imu
-       imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_;
-       imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_;
+        robot_->getPose(imu_frame_id_,tmp_affine3d_); // world_T_imu
+        imu_ang_vel_ = tmp_affine3d_.linear() * imu_ang_vel_;
+        imu_lin_acc_ = tmp_affine3d_.linear() * imu_lin_acc_;
       }
       // angular (gyroscope)
-      //imu_ang_vel_filter_.setTimeStep(dt);
-      //imu_ang_vel_filter_.setOmega(2.0*M_PI*20.0); //FIXME
-      //imu_ang_vel_ = imu_ang_vel_filter_.process(imu_ang_vel_);
       tmp_vector6d_ << 0., 0., 0., imu_ang_vel_.x(), imu_ang_vel_.y(), imu_ang_vel_.z();
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_ang_task_->setWeight(imu_cov_inv_);
       imu_ang_task_->setLambda(imu_task_lambda_);
       // linear (accelerometer)
       if(imu_lin_task_active_)
-      {
-        //imu_lin_acc_(2) -= GRAVITY;  // integrate the acceleration and remove g https://www.ros.org/reps/rep-0145.html
-        //imu_lin_acc_filter_.setTimeStep(dt);
-        //imu_lin_acc_filter_.setOmega(2.0*M_PI*20.0); //FIXME
-        //imu_lin_acc_ = imu_lin_acc_filter_.process(imu_lin_acc_);
-        imu_lin_vel_ = imu_lin_acc_ * dt + imu_lin_vel_; // rotate to align with world
+      {        
+        robot_->getFloatingBaseTwist(tmp_vector6d_);
+        //imu_lin_acc_ -= Eigen::Vector3d(0,0,GRAVITY); // To use if g is measured
+        imu_lin_vel_ = imu_lin_acc_ * dt + tmp_vector6d_.head(3);
         tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
+        //robot_->getFloatingBasePose(tmp_affine3d_);
+        //double z = estimateBaseRelativeHeight();
+        //imu_pose_.translation().head(3) = tmp_vector6d_.head(3) * dt + tmp_affine3d_.translation().head(3);
         imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
         imu_lin_task_->setWeight(imu_cov_inv_);
       }
@@ -131,11 +141,9 @@ bool RobotOdomEstimator::update(const double &dt)
         double z = estimateBaseRelativeHeight();
         tmp_affine3d_.setIdentity();
         tmp_affine3d_.translation().z() = z;
-        for(unsigned int i=0; i<contact_names_.size(); i++)
-        {
-          base_height_task_[contact_names_[i]]->setReference(tmp_affine3d_);
-          base_height_task_[contact_names_[i]]->setLambda(base_height_task_lambda_);
-        }
+        base_height_task_->setReference(tmp_affine3d_);
+        base_height_task_->setLambda(base_height_task_lambda_);
+        base_height_task_->setWeight(base_height_task_weight_);
       }
 
       // set external odometry
@@ -148,9 +156,6 @@ bool RobotOdomEstimator::update(const double &dt)
       }
 
       // set joint velocities to postural task
-      //qdot_meas_filter_.setTimeStep(dt);
-      //qdot_meas_filter_.setOmega(2.0*M_PI*20.0); //FIXME
-      //qdot_meas_ = qdot_meas_filter_.process(qdot_meas_);
       postural_task_->setReference(q_meas_,qdot_meas_);
       postural_task_->setLambda(postural_task_lambda_);
 
@@ -160,8 +165,6 @@ bool RobotOdomEstimator::update(const double &dt)
       int nominal_number_of_stance_legs = 2; // TROT
       for(unsigned int i=0; i<contact_names_.size(); i++)
       {
-        //contact_force_filters_[contact_names_[i]].setTimeStep(dt);
-        //contact_force_filters_[contact_names_[i]].setOmega(2.0*M_PI*20.0); // FIXME
         contact_tasks_[contact_names_[i]]->setActive(contact_states_[contact_names_[i]]);
         //w = std::abs(contact_forces_[contact_names_[i]].z()/(robot_->getMass()*GRAVITY));
         double force_z = std::abs(contact_forces_[contact_names_[i]].z());
@@ -170,17 +173,22 @@ bool RobotOdomEstimator::update(const double &dt)
         contact_tasks_[contact_names_[i]]->setWeight(w);
       }
 
-      // update the robot model
-      robot_->setJointPosition(q_);
-      robot_->setJointVelocity(qdot_);
-      robot_->update();
-
       // solve ik
       stack_->update(q_);
       if(solver_->solve(qdot_))
       {
+
+        qdot_filter_.setTimeStep(dt);
+        qdot_filter_.setOmega(2.0*M_PI*cutoff_freq_);
+        qdot_ = qdot_filter_.process(qdot_);
+
         // integrate solution
         q_ = qdot_ * dt + q_;
+
+        // update the robot model
+        robot_->setJointPosition(q_);
+        robot_->setJointVelocity(qdot_);
+        robot_->update();
 
         // Get new FB estimated pose and twist
         robot_->getFloatingBasePose(base_pose_);
@@ -188,7 +196,6 @@ bool RobotOdomEstimator::update(const double &dt)
 
         pose_welford_filt_.addValue(base_pose_);
         twist_welford_filt_.addValue(base_twist_);
-
       }
       else
         return false;
@@ -196,6 +203,9 @@ bool RobotOdomEstimator::update(const double &dt)
     else
       return false;
   }
+  else
+    return false;
+
   return true;
 }
 
@@ -248,10 +258,11 @@ void RobotOdomEstimator::createRobotModel(const std::string& robot_urdf, const s
   odom_pose_.setIdentity();
   odom_cov_.setIdentity();
   odom_cov_inv_.setIdentity();
-  base_height_task_lambda_    = 10.0;  // default value
-  odom_task_lambda_           = 10.0;   // default value
-  imu_task_lambda_            = 10.0;   // default value
-  postural_task_lambda_       = 0.0001; // default value
+  base_height_task_weight_    = 1.0;
+  base_height_task_lambda_    = 100.0;   // default value
+  odom_task_lambda_           = 10.0;    // default value
+  imu_task_lambda_            = 10.0;    // default value
+  postural_task_lambda_       = 0.001;   // default value
 
   for(unsigned int i = 0; i<contact_names_.size(); i++)
   {
@@ -288,17 +299,16 @@ void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& 
     contact_tasks_[contact_names_[i]]->setLambda(0.0); // mandatory value
   }
   OpenSoT::tasks::Aggregated::Ptr aggregated_tasks;
-  aggregated_tasks = std::make_shared<OpenSoT::tasks::Aggregated>(contact_tasks_[contact_names_[0]]%id_XYZ,q_.size());
+  aggregated_tasks = std::make_shared<OpenSoT::tasks::Aggregated>(contact_tasks_[contact_names_[0]]%id_XY,q_.size());
   for(unsigned int i=1;i<contact_names_.size();i++)
-    aggregated_tasks = aggregated_tasks + contact_tasks_[contact_names_[i]]%id_XYZ;
+    aggregated_tasks = aggregated_tasks + contact_tasks_[contact_names_[i]]%id_XY;
 
   // external odometry task (x,y,z,r,p,y)
   // Note: we expect that the external odometry task is defined wrt base_frame_id!
   odom_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("odom_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
 
   // base height tasks (z)
-  for(unsigned int i=0;i<contact_names_.size();i++)
-    base_height_task_[contact_names_[i]] = std::make_shared<OpenSoT::tasks::velocity::Cartesian>(contact_names_[i]+"_height_task",q_,*robot_,contact_names_[i],base_frame_id_);
+  base_height_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("base_height_task",q_,*robot_,base_frame_id_,WORLD_FRAME_NAME);
 
   // imu angular task (r,p,y)
   imu_ang_task_ = std::make_shared<OpenSoT::tasks::velocity::Cartesian>("imu_ang_task",q_,*robot_,imu_frame_id_,WORLD_FRAME_NAME);
@@ -311,14 +321,13 @@ void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& 
   postural_task_ = std::make_shared<OpenSoT::tasks::velocity::Postural>(q_);
 
   if(base_height_task_active_)
-    for(unsigned int i=0;i<contact_names_.size();i++)
-      aggregated_tasks = aggregated_tasks + base_height_task_[contact_names_[i]]%id_Z;
+    aggregated_tasks = aggregated_tasks + base_height_task_%id_Z;
 
   if(odom_task_active_)
     aggregated_tasks = aggregated_tasks + odom_task_;
 
   if(imu_lin_task_active_)
-    aggregated_tasks = aggregated_tasks + imu_lin_task_;
+    aggregated_tasks = aggregated_tasks + imu_lin_task_%id_XYZ;
 
   // define the stack
   stack_ /= aggregated_tasks + imu_ang_task_%id_RPY << postural_task_%id_joints;
@@ -326,7 +335,7 @@ void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& 
 
   // create the solver
   solver_ = std::make_unique<OpenSoT::solvers::iHQP>(stack_->getStack(),stack_->getBounds(),1e6);
-  solver_->setSolverID(CLASS_NAME);
+  solver_->setSolverID(solver_id_);
 }
 
 double RobotOdomEstimator::estimateBaseRelativeHeight()
@@ -362,6 +371,12 @@ unsigned int wolf_estimation::RobotOdomEstimator::getNumberOfJoints() const
 XBot::ModelInterface::Ptr RobotOdomEstimator::getRobotModel()
 {
   return robot_;
+}
+
+void RobotOdomEstimator::setCutoffFreqQdotFilter(const double &hz)
+{
+  if(hz > 0.0)
+    cutoff_freq_ = hz;
 }
 
 void RobotOdomEstimator::setImuTaskLambda(const double &lambda)
@@ -453,6 +468,12 @@ void RobotOdomEstimator::setOdomCovariance(const Eigen::Matrix6d &covariance)
 {
   if(covariance.trace() > 0)
     odom_cov_ = covariance;
+}
+
+void RobotOdomEstimator::setBaseHeightTaskWeight(const double &weight)
+{
+  if(weight >= 0)
+    base_height_task_weight_ = weight;
 }
 
 void RobotOdomEstimator::setJointPosition(const Eigen::VectorXd &q_meas)
