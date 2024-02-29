@@ -121,11 +121,16 @@ bool RobotOdomEstimator::update(const double &dt)
       imu_ang_task_->setReference(imu_pose_,tmp_vector6d_);
       imu_ang_task_->setWeight(imu_cov_inv_);
       imu_ang_task_->setLambda(imu_task_lambda_);
-      // linear (accelerometer) FIXME integration
+      // linear (accelerometer)
       if(imu_lin_task_active_)
-      {
-        imu_lin_vel_ = imu_lin_acc_ * dt; // rotate to align with world
+      {        
+        robot_->getFloatingBaseTwist(tmp_vector6d_);
+        //imu_lin_acc_ -= Eigen::Vector3d(0,0,GRAVITY); // To use if g is measured
+        imu_lin_vel_ = imu_lin_acc_ * dt + tmp_vector6d_.head(3);
         tmp_vector6d_ << imu_lin_vel_.x(), imu_lin_vel_.y(), imu_lin_vel_.z(), 0., 0., 0.;
+        //robot_->getFloatingBasePose(tmp_affine3d_);
+        //double z = estimateBaseRelativeHeight();
+        //imu_pose_.translation().head(3) = tmp_vector6d_.head(3) * dt + tmp_affine3d_.translation().head(3);
         imu_lin_task_->setReference(imu_pose_,tmp_vector6d_);
         imu_lin_task_->setWeight(imu_cov_inv_);
       }
@@ -317,7 +322,7 @@ void RobotOdomEstimator::createSolver(const bool& base_height_task, const bool& 
     aggregated_tasks = aggregated_tasks + odom_task_;
 
   if(imu_lin_task_active_)
-    aggregated_tasks = aggregated_tasks + imu_lin_task_;
+    aggregated_tasks = aggregated_tasks + imu_lin_task_%id_XYZ;
 
   // define the stack
   stack_ /= aggregated_tasks + imu_ang_task_%id_RPY << postural_task_%id_joints;
