@@ -100,82 +100,88 @@ enum LegPrefix
 
 const static std::string LEG_PREFIX[4] = { "lf", "lh", "rf", "rh" };
 
-KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle &nh, const double& dt)
+KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle &nh, const double& dt, bool visualize)
+  :visualize_(visualize)
 {
   kf_ = std::make_shared<KalmanFilterEstimator>(dt);
-  // FIXME Export
-  odom_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Odometry>>(nh, "/kf_odom", 100);
-  path_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Path>>(nh, "/kf_path", 100);
+  if(visualize_)
+  {
+    odom_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Odometry>>(nh, "/kf_odom", 100);
+    path_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Path>>(nh, "/kf_path", 100);
+  }
 }
 
 void KalmanFilterEstimatorRos::update(RobotState& state)
 {
   kf_->update(state);
 
-  ros::Time time = ros::Time::now();
-  if (time < ros::Time(0.01))  // When simulate time reset
-    last_publish_ = time;
-  if (time - last_publish_ > ros::Duration(0.01))  // 100Hz
+  if(visualize_)
   {
-    last_publish_ = time;
-    if (odom_pub_->trylock())
+    ros::Time time = ros::Time::now();
+    if (time < ros::Time(0.01))  // When simulate time reset
+      last_publish_ = time;
+    if (time - last_publish_ > ros::Duration(0.01))  // 100Hz
     {
-      odom_pub_->msg_.header.stamp = time;
-      odom_pub_->msg_.pose.pose.orientation.x = state.quat_.x();
-      odom_pub_->msg_.pose.pose.orientation.y = state.quat_.y();
-      odom_pub_->msg_.pose.pose.orientation.z = state.quat_.z();
-      odom_pub_->msg_.pose.pose.orientation.w = state.quat_.w();
-      odom_pub_->msg_.pose.pose.position.x = state.pos_[0];
-      odom_pub_->msg_.pose.pose.position.y = state.pos_[1];
-      odom_pub_->msg_.pose.pose.position.z = state.pos_[2];
-      odom_pub_->msg_.twist.twist.angular.x = state.angular_vel_[0];
-      odom_pub_->msg_.twist.twist.angular.y = state.angular_vel_[1];
-      odom_pub_->msg_.twist.twist.angular.z = state.angular_vel_[2];
-      odom_pub_->msg_.twist.twist.linear.x = state.linear_vel_[0];
-      odom_pub_->msg_.twist.twist.linear.y = state.linear_vel_[1];
-      odom_pub_->msg_.twist.twist.linear.z = state.linear_vel_[2];
-      odom_pub_->unlockAndPublish();
-    }
+      last_publish_ = time;
+      if (odom_pub_->trylock())
+      {
+        odom_pub_->msg_.header.stamp = time;
+        odom_pub_->msg_.pose.pose.orientation.x = state.quat_.x();
+        odom_pub_->msg_.pose.pose.orientation.y = state.quat_.y();
+        odom_pub_->msg_.pose.pose.orientation.z = state.quat_.z();
+        odom_pub_->msg_.pose.pose.orientation.w = state.quat_.w();
+        odom_pub_->msg_.pose.pose.position.x = state.pos_[0];
+        odom_pub_->msg_.pose.pose.position.y = state.pos_[1];
+        odom_pub_->msg_.pose.pose.position.z = state.pos_[2];
+        odom_pub_->msg_.twist.twist.angular.x = state.angular_vel_[0];
+        odom_pub_->msg_.twist.twist.angular.y = state.angular_vel_[1];
+        odom_pub_->msg_.twist.twist.angular.z = state.angular_vel_[2];
+        odom_pub_->msg_.twist.twist.linear.x = state.linear_vel_[0];
+        odom_pub_->msg_.twist.twist.linear.y = state.linear_vel_[1];
+        odom_pub_->msg_.twist.twist.linear.z = state.linear_vel_[2];
+        odom_pub_->unlockAndPublish();
+      }
 
-    // tf
-    geometry_msgs::TransformStamped transform_stamped;
-    transform_stamped.header.stamp = time;
-    transform_stamped.header.frame_id = "world";
-    transform_stamped.child_frame_id = "base_link_kf";
-    transform_stamped.transform.translation.x = state.pos_[0];
-    transform_stamped.transform.translation.y = state.pos_[1];
-    transform_stamped.transform.translation.z = state.pos_[2];
-    transform_stamped.transform.rotation.x = state.quat_.x();
-    transform_stamped.transform.rotation.y = state.quat_.y();
-    transform_stamped.transform.rotation.z = state.quat_.z();
-    transform_stamped.transform.rotation.w = state.quat_.w();
-    tf_br_.sendTransform(transform_stamped);
+      // tf
+      geometry_msgs::TransformStamped transform_stamped;
+      transform_stamped.header.stamp = time;
+      transform_stamped.header.frame_id = "world";
+      transform_stamped.child_frame_id = "base_link_kf";
+      transform_stamped.transform.translation.x = state.pos_[0];
+      transform_stamped.transform.translation.y = state.pos_[1];
+      transform_stamped.transform.translation.z = state.pos_[2];
+      transform_stamped.transform.rotation.x = state.quat_.x();
+      transform_stamped.transform.rotation.y = state.quat_.y();
+      transform_stamped.transform.rotation.z = state.quat_.z();
+      transform_stamped.transform.rotation.w = state.quat_.w();
+      tf_br_.sendTransform(transform_stamped);
 
-    // path
-    Eigen::Vector3d current_position = Eigen::Vector3d(state.pos_[0],
-        state.pos_[1],
-        state.pos_[2]);
-    if((last_position_ - current_position).norm() > 0.1)
-    {
-      last_position_ = current_position;
-      if (path_pub_->trylock()) {
-        geometry_msgs::PoseStamped legged_pose;
-        legged_pose.header.stamp = time;
-        legged_pose.header.frame_id = "world";
-        legged_pose.pose.position.x = state.pos_[0];
-        legged_pose.pose.position.y = state.pos_[1];
-        legged_pose.pose.position.z = state.pos_[2];
+      // path
+      Eigen::Vector3d current_position = Eigen::Vector3d(state.pos_[0],
+          state.pos_[1],
+          state.pos_[2]);
+      if((last_position_ - current_position).norm() > 0.1)
+      {
+        last_position_ = current_position;
+        if (path_pub_->trylock()) {
+          geometry_msgs::PoseStamped legged_pose;
+          legged_pose.header.stamp = time;
+          legged_pose.header.frame_id = "world";
+          legged_pose.pose.position.x = state.pos_[0];
+          legged_pose.pose.position.y = state.pos_[1];
+          legged_pose.pose.position.z = state.pos_[2];
 
-        legged_pose.pose.orientation.x = state.quat_.x();
-        legged_pose.pose.orientation.y = state.quat_.y();
-        legged_pose.pose.orientation.z = state.quat_.z();
-        legged_pose.pose.orientation.w = state.quat_.w();
+          legged_pose.pose.orientation.x = state.quat_.x();
+          legged_pose.pose.orientation.y = state.quat_.y();
+          legged_pose.pose.orientation.z = state.quat_.z();
+          legged_pose.pose.orientation.w = state.quat_.w();
 
-        path_pub_->msg_.header.stamp = ros::Time::now();
-        path_pub_->msg_.header.frame_id = "world";
-        path_pub_->msg_.poses.push_back(legged_pose);
+          path_pub_->msg_.header.stamp = ros::Time::now();
+          path_pub_->msg_.header.frame_id = "world";
+          path_pub_->msg_.poses.push_back(legged_pose);
 
-        path_pub_->unlockAndPublish();
+          path_pub_->unlockAndPublish();
+        }
       }
     }
   }
@@ -231,14 +237,12 @@ void KalmanFilterEstimator::update(RobotState& state)
         (state.contact_state_[i] ? 1. : high_suspect_number) * r.block(r_index2, r_index2, 3, 3);
     r(r_index3, r_index3) = (state.contact_state_[i] ? 1. : high_suspect_number) * r(r_index3, r_index3);
 
-
     // Non usare questi valori relativi
     Vec3<double> p_rel = state.bfoot_pos_[i]; // b_pfoot
     Vec3<double> dp_rel = state.bfoot_vel_[i]; // b_vfoot
     Vec3<double> p_f = Rbod * p_rel;
     Vec3<double> omegaBody = state.angular_vel_;
     Vec3<double> dp_f = Rbod * (omegaBody.cross(p_rel) + dp_rel);
-
 
     //Vec3<double> p_f = state.foot_pos_[i];
     //Vec3<double> dp_f = state.foot_vel_[i];
@@ -255,7 +259,7 @@ void KalmanFilterEstimator::update(RobotState& state)
   }
 
   Vec3<double> g(0, 0, -9.81);
-  Vec3<double> accel = Rbod * state.accel_ + g;
+  Vec3<double> accel = state.accel_;// + g;
 
   Eigen::Matrix<double, 28, 1> y;
   y << ps_, vs_, pzs;
@@ -328,7 +332,7 @@ void KalmanFilterEstimator::reset(const double& dt)
   r_.setIdentity();
 }
 
-KalmanFilterEstimatorPinoccchio::KalmanFilterEstimatorPinoccchio(const ros::NodeHandle& node_handle, const double& dt)
+KalmanFilterEstimatorPinoccchio::KalmanFilterEstimatorPinoccchio(const ros::NodeHandle& node_handle, const double& dt, bool visualize)
 {
   // Get the URDF on param server, then build model and data
   std::string urdf_string;
@@ -357,7 +361,7 @@ KalmanFilterEstimatorPinoccchio::KalmanFilterEstimatorPinoccchio(const ros::Node
 
   reset();
 
-  linear_estimate_ = std::make_shared<KalmanFilterEstimatorRos>(node_handle,dt);
+  linear_estimate_ = std::make_shared<KalmanFilterEstimatorRos>(node_handle,dt,visualize);
 }
 
 void KalmanFilterEstimatorPinoccchio::reset() {
@@ -501,6 +505,10 @@ void KalmanFilterEstimatorPinoccchio::updateImu(const Eigen::Quaterniond& orient
 
   robot_state_.quat_ = orientation;
 
+  Mat3<double> Rbod;
+
+  wolf_controller_utils::quatToRot(robot_state_.quat_,Rbod);
+
   if (initial_yaw_ == 0.0)
   {
     wolf_controller_utils::quatToRpy(robot_state_.quat_,initial_rpy_);
@@ -512,8 +520,8 @@ void KalmanFilterEstimatorPinoccchio::updateImu(const Eigen::Quaterniond& orient
   wolf_controller_utils::rpyToQuat(0,0,-initial_yaw_,yaw);
 
   robot_state_.quat_ *= yaw;
-  robot_state_.angular_vel_ = angular_vel;
-  robot_state_.accel_ = linear_acc;
+  robot_state_.angular_vel_ = Rbod * angular_vel;
+  robot_state_.accel_ = Rbod * linear_acc;
 
   imu_flag_ = true;
 }

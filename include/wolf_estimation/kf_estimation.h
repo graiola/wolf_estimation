@@ -63,7 +63,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
 
-    KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt);
+    KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt, bool visualize = false);
     ~KalmanFilterEstimatorRos(){};
     void update(RobotState& state);
 
@@ -76,6 +76,8 @@ private:
     tf2_ros::TransformBroadcaster tf_br_;
 
     KalmanFilterEstimator::Ptr kf_;
+
+    bool visualize_;
 };
 
 class KalmanFilterEstimatorPinoccchio
@@ -85,7 +87,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorPinoccchio> Ptr;
 
-    KalmanFilterEstimatorPinoccchio(const ros::NodeHandle& node_handle, const double& dt = 0.001);
+    KalmanFilterEstimatorPinoccchio(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
 
     void reset();
 
