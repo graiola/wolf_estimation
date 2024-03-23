@@ -27,7 +27,9 @@ find_package(catkin REQUIRED COMPONENTS
     tf2_eigen
     message_filters
     ddynamic_reconfigure
-    wolf_controller_utils)
+    wolf_controller_utils
+    pcl_conversions
+    pcl_ros)
 # ADVR Packages
 find_package(OpenSoT REQUIRED)
 find_package(XBotInterface REQUIRED)
@@ -80,6 +82,9 @@ target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_lo
 add_executable(visual_odom_node src/visual_odom_node.cpp)
 target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
+add_executable(lidar_odom_node src/lidar_odom_node.cpp)
+target_link_libraries(lidar_odom_node ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
 
@@ -98,6 +103,7 @@ install(TARGETS qp_estimation
                 visual_odom
                 visual_odom_ros
                 visual_odom_node
+                lidar_odom_node
         ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
         RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
