@@ -3,7 +3,7 @@
 int main(int argc, char** argv) {
     ros::init(argc, argv, "lidar_odom_node");
 
-    LidarOdometry lidar_odometry;
+    wolf_estimation::LidarOdometry lidar_odometry;
 
     ros::spin();
 
