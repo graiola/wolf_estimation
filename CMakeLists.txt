@@ -41,6 +41,14 @@ if (${rt_logger_FOUND})
     message(STATUS "${Yellow}RT_LOGGER found, add logger${ColorReset}")
 endif()
 
+if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
+    list(APPEND EXPORT_LIBS "visual_odom" "visual_odom_ros" "lidar_odom" "qp_estimation" "robot_odom" "robot_odom_ros")
+    set(COMPILE_ROBOT_ODOM true)
+else()
+    list(APPEND EXPORT_LIBS "visual_odom" "visual_odom_ros" "lidar_odom")
+    message(STATUS "OpenSoT not found.")
+endif()
+
 include_directories(
   include
   ${catkin_INCLUDE_DIRS}
@@ -49,7 +57,12 @@ include_directories(
   ${ModelInterfaceRBDL_INCLUDE_DIRS}
   ${rt_logger_INCLUDE_DIRS})
 
-if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
+catkin_package(
+  LIBRARIES ${EXPORT_LIBS}
+  CATKIN_DEPENDS wolf_msgs
+  INCLUDE_DIRS include)
+
+if (${COMPILE_ROBOT_ODOM})
 
     add_library(qp_estimation src/qp_estimation.cpp)
     target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
@@ -63,17 +76,12 @@ if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
     add_executable(robot_odom_node src/robot_odom_node.cpp)
     target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
-    list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros")
-
-    install(TARGETS qp_estimation
-                    robot_odom
-                    robot_odom_ros
-                    robot_odom_node
+    install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node
             ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
             LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
             RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 
-endif()
+    endif()
 
 add_library(visual_odom src/visual_odom.cpp)
 target_link_libraries(visual_odom ${catkin_LIBRARIES})
@@ -90,13 +98,6 @@ target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_
 add_executable(lidar_odom_node src/lidar_odom_node.cpp)
 target_link_libraries(lidar_odom_node lidar_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
-list(APPEND EXPORT_LIBS "visual_odom" "visual_odom_ros" "lidar_odom")
-
-catkin_package(
-  LIBRARIES ${EXPORT_LIBS}
-  CATKIN_DEPENDS wolf_msgs
-  INCLUDE_DIRS include)
-
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
 
@@ -108,12 +109,8 @@ install(DIRECTORY plotjuggler/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS visual_odom
-                visual_odom_ros
-                visual_odom_node
-                lidar_odom
-                lidar_odom_node
-        ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-        LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-        RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
-
+install(TARGETS visual_odom visual_odom_ros visual_odom_node lidar_odom lidar_odom_node
+  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+)
