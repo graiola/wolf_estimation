@@ -56,6 +56,13 @@ private:
 
   ros::ServiceServer set_initial_pose_srv_;
   ros::ServiceServer reset_odometry_srv_;
+
+  double cov_x_    ;
+  double cov_y_    ;
+  double cov_z_    ;
+  double cov_roll_ ;
+  double cov_pitch_;
+  double cov_yaw_  ;
 };
 
 } // namespace

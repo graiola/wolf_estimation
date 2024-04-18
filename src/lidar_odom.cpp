@@ -17,6 +17,14 @@ LidarOdometry::LidarOdometry()
   nh_.param<std::string>("odom_frame", odom_frame_, "odom");
   nh_.param<std::string>("tf_prefix", tf_prefix_, "");
 
+  // Read covariance matrix values from ROS parameters
+  nh_.param<double>("odom_covariance_x",     cov_x_,     0.01);
+  nh_.param<double>("odom_covariance_y",     cov_y_,     0.01);
+  nh_.param<double>("odom_covariance_z",     cov_z_,     0.01);
+  nh_.param<double>("odom_covariance_roll",  cov_roll_,  0.01);
+  nh_.param<double>("odom_covariance_pitch", cov_pitch_, 0.01);
+  nh_.param<double>("odom_covariance_yaw",   cov_yaw_,   0.01);
+
   wolf_controller_utils::fixTFprefix(tf_prefix_);
   target_frame_ = tf_prefix_ + target_frame_;
   odom_frame_ = tf_prefix_ + odom_frame_;
@@ -103,7 +111,19 @@ void LidarOdometry::cloudCallback(const sensor_msgs::PointCloud2ConstPtr& cloud_
   odom_T_target_ = odom_T_pc_ * pc_T_target_;
 
   // Publish transformed odometry result
-  odometry_pub_.publish(wolf_controller_utils::affine3dToOdometry(odom_T_target_,odom_frame_,target_frame_));
+
+  // Publish transformed odometry result
+  nav_msgs::Odometry odom_msg = wolf_controller_utils::affine3dToOdometry(odom_T_target_,odom_frame_,target_frame_);
+
+  // Define covariance matrix (example values)
+  odom_msg.pose.covariance[0]  = cov_x_; // x
+  odom_msg.pose.covariance[7]  = cov_y_; // y
+  odom_msg.pose.covariance[14] = cov_z_; // z
+  odom_msg.pose.covariance[21] = cov_roll_; // roll
+  odom_msg.pose.covariance[28] = cov_pitch_; // pitch
+  odom_msg.pose.covariance[35] = cov_yaw_; // yaw
+
+  odometry_pub_.publish(odom_msg);
 
   // Publish TF transform if enabled
   if (publish_tf_)
