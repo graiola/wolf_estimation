@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef VISUAL_ESTIMATOR_ROS_H
-#define VISUAL_ESTIMATOR_ROS_H
+#ifndef VISUAL_ODOM_ROS_H
+#define VISUAL_ODOM_ROS_H
 
 #include <ros/ros.h>
 #include <tf2/transform_datatypes.h>
@@ -34,7 +34,7 @@
 
 #include <wolf_controller_utils/basefoot_estimator.h>
 
-#include "wolf_estimation/visual_odom.h"
+#include "wolf_estimation/visual_odom/visual_odom.h"
 
 namespace wolf_estimation {
 

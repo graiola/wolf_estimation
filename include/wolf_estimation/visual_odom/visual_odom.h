@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef VISUAL_ESTIMATOR_H
-#define VISUAL_ESTIMATOR_H
+#ifndef VISUAL_ODOM_H
+#define VISUAL_ODOM_H
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>

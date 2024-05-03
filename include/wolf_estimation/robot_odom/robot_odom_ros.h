@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef ODOM_ESTIMATOR_ROS_H
-#define ODOM_ESTIMATOR_ROS_H
+#ifndef ROBOT_ODOM_ROS_H
+#define ROBOT_ODOM_ROS_H
 
 // ROS
 #include <ros/ros.h>
@@ -39,7 +39,7 @@
 #include <wolf_msgs/ControllerState.h>
 
 // WoLF estimation
-#include "wolf_estimation/robot_odom.h"
+#include "wolf_estimation/robot_odom/robot_odom.h"
 
 namespace wolf_estimation
 {

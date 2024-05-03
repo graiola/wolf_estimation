@@ -17,7 +17,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#include <wolf_estimation/robot_odom.h>
+#include "wolf_estimation/robot_odom/robot_odom.h"
 
 using namespace wolf_controller_utils;
 

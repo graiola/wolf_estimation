@@ -31,7 +31,7 @@
 #include <tf2_eigen/tf2_eigen.h>
 #include <nav_msgs/Odometry.h>
 
-#include "wolf_estimation/visual_odom_ros.h"
+#include "wolf_estimation/visual_odom/visual_odom_ros.h"
 
 #define NODE_NAME "visual_odom_node"
 

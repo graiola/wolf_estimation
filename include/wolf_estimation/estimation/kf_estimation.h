@@ -13,6 +13,93 @@
 
 namespace wolf_estimation {
 
+
+// Rotation Matrix
+template <typename T>
+using RotMat = typename Eigen::Matrix<T, 3, 3>;
+
+// 2x1 Vector
+template <typename T>
+using Vec2 = typename Eigen::Matrix<T, 2, 1>;
+
+// 3x1 Vector
+template <typename T>
+using Vec3 = typename Eigen::Matrix<T, 3, 1>;
+
+// 4x1 Vector
+template <typename T>
+using Vec4 = typename Eigen::Matrix<T, 4, 1>;
+
+// 6x1 Vector
+template <typename T>
+using Vec6 = Eigen::Matrix<T, 6, 1>;
+
+// 10x1 Vector
+template <typename T>
+using Vec10 = Eigen::Matrix<T, 10, 1>;
+
+// 12x1 Vector
+template <typename T>
+using Vec12 = Eigen::Matrix<T, 12, 1>;
+
+// 18x1 Vector
+template <typename T>
+using Vec18 = Eigen::Matrix<T, 18, 1>;
+
+// 28x1 vector
+template <typename T>
+using Vec28 = Eigen::Matrix<T, 28, 1>;
+
+// 3x3 Matrix
+template <typename T>
+using Mat3 = typename Eigen::Matrix<T, 3, 3>;
+
+// 4x1 Vector
+template <typename T>
+using Quat = typename Eigen::Matrix<T, 4, 1>;
+
+// Spatial Vector (6x1, all subspaces)
+template <typename T>
+using SVec = typename Eigen::Matrix<T, 6, 1>;
+
+// Spatial Transform (6x6)
+template <typename T>
+using SXform = typename Eigen::Matrix<T, 6, 6>;
+
+// 6x6 Matrix
+template <typename T>
+using Mat6 = typename Eigen::Matrix<T, 6, 6>;
+
+// 12x12 Matrix
+template <typename T>
+using Mat12 = typename Eigen::Matrix<T, 12, 12>;
+
+// 18x18 Matrix
+template <typename T>
+using Mat18 = Eigen::Matrix<T, 18, 18>;
+
+// 28x28 Matrix
+template <typename T>
+using Mat28 = Eigen::Matrix<T, 28, 28>;
+
+// 3x4 Matrix
+template <typename T>
+using Mat34 = Eigen::Matrix<T, 3, 4>;
+
+// 4x4 Matrix
+template <typename T>
+using Mat4 = typename Eigen::Matrix<T, 4, 4>;
+
+enum LegPrefix
+{
+  LF = 0,
+  LH,
+  RF,
+  RH
+};
+
+const static std::string LEG_PREFIX[4] = { "lf", "lh", "rf", "rh" };
+
 struct RobotState
 {
     Eigen::Quaterniond quat_;
@@ -78,50 +165,6 @@ private:
     KalmanFilterEstimator::Ptr kf_;
 
     bool visualize_;
-};
-
-class KalmanFilterEstimatorPinoccchio
-{
-
-public:
-
-    typedef std::shared_ptr<KalmanFilterEstimatorPinoccchio> Ptr;
-
-    KalmanFilterEstimatorPinoccchio(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
-
-    void reset();
-
-    void update();
-
-    void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc);
-
-    void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
-
-    void updateJoints(const std::vector<double>& joint_pos, const std::vector<double>& joint_vel);
-
-    void updateContacts(const std::vector<bool>& contacts);
-
-    void updateContact(unsigned int id, bool contact);
-
-    RobotState robot_state_;
-
-private:
-
-    void updateBodyKinematics();
-    void updateKinematics();
-    void publishState();
-
-    bool imu_flag_, motor_flag_, contact_flag_;
-
-    double initial_yaw_;
-
-    std::shared_ptr<urdf::ModelInterface> urdf_ = nullptr;
-
-    std::shared_ptr<KalmanFilterEstimatorRos> linear_estimate_ = nullptr;
-
-    LegJoints leg_joints_[4];
-
-    Eigen::Vector3d initial_rpy_;
 };
 
 } // namespace

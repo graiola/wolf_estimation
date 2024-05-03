@@ -18,7 +18,7 @@
 */
 
 // WoLF estimation
-#include "wolf_estimation/robot_odom_ros.h"
+#include "wolf_estimation/robot_odom/robot_odom_ros.h"
 
 #ifdef LOGGER_ON
 #include <rt_logger/rt_logger.h>

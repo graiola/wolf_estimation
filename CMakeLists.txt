@@ -45,18 +45,19 @@ if (${rt_logger_FOUND})
 endif()
 
 # Create list
-list(APPEND EXPORT_LIBS "visual_odom" "visual_odom_ros" "lidar_odom")
+list(APPEND EXPORT_LIBS "kf_estimation" "visual_odom" "visual_odom_ros" "lidar_odom")
 
 if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros")
     set(COMPILE_ROBOT_ODOM true)
+    set(COMPILE_KF_ESTIMATION_QP true)
 else()
     message(STATUS "OpenSoT not found.")
 endif()
 
 if (${pinocchio_FOUND})
-    list(APPEND EXPORT_LIBS "kf_estimation")
-    set(COMPILE_KF_ESTIMATION true)
+    list(APPEND EXPORT_LIBS "kf_estimation_pinocchio")
+    set(COMPILE_KF_ESTIMATION_PINOCCHIO true)
 else()
     message(STATUS "Pinocchio not found.")
 endif()
@@ -81,16 +82,16 @@ catkin_package(
 
 if (${COMPILE_ROBOT_ODOM})
 
-    add_library(qp_estimation src/qp_estimation.cpp)
+    add_library(qp_estimation src/estimation/qp_estimation.cpp)
     target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
 
-    add_library(robot_odom src/robot_odom.cpp)
+    add_library(robot_odom src/robot_odom/robot_odom.cpp)
     target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
 
-    add_library(robot_odom_ros src/robot_odom_ros.cpp)
+    add_library(robot_odom_ros src/robot_odom/robot_odom_ros.cpp)
     target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
-    add_executable(robot_odom_node src/robot_odom_node.cpp)
+    add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
     target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
     install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node
@@ -100,33 +101,36 @@ if (${COMPILE_ROBOT_ODOM})
             
 endif()
 
-if (${COMPILE_KF_ESTIMATION})
+add_library(visual_odom src/visual_odom/visual_odom.cpp)
+target_link_libraries(visual_odom ${catkin_LIBRARIES})
 
-    add_library(kf_estimation src/kf_estimation.cpp)
-    target_link_libraries(kf_estimation ${pinocchio_LIBRARIES} ${catkin_LIBRARIES})
-    target_compile_definitions(kf_estimation PRIVATE ${PINOCCHIO_CFLAGS_OTHER})
+add_library(visual_odom_ros src/visual_odom/visual_odom_ros.cpp)
+target_link_libraries(visual_odom_ros visual_odom ${catkin_LIBRARIES})
 
-    install(TARGETS kf_estimation
+add_executable(visual_odom_node src/visual_odom/visual_odom_node.cpp)
+target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+add_library(lidar_odom src/lidar_odom/lidar_odom.cpp)
+target_link_libraries(lidar_odom ${catkin_LIBRARIES})
+
+add_executable(lidar_odom_node src/lidar_odom/lidar_odom_node.cpp)
+target_link_libraries(lidar_odom_node lidar_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+add_library(kf_estimation src/estimation/kf_estimation.cpp)
+target_link_libraries(kf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+if (${COMPILE_KF_ESTIMATION_PINOCCHIO})
+
+    add_library(kf_estimation_pinocchio src/estimation/kf_estimation_pinocchio.cpp)
+    target_link_libraries(kf_estimation_pinocchio kf_estimation ${pinocchio_LIBRARIES} ${catkin_LIBRARIES})
+    target_compile_definitions(kf_estimation_pinocchio PRIVATE ${PINOCCHIO_CFLAGS_OTHER})
+
+    install(TARGETS kf_estimation_pinocchio
             ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
             LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
             RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 
 endif()
-
-add_library(visual_odom src/visual_odom.cpp)
-target_link_libraries(visual_odom ${catkin_LIBRARIES})
-
-add_library(visual_odom_ros src/visual_odom_ros.cpp)
-target_link_libraries(visual_odom_ros visual_odom ${catkin_LIBRARIES})
-
-add_executable(visual_odom_node src/visual_odom_node.cpp)
-target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
-
-add_library(lidar_odom src/lidar_odom.cpp)
-target_link_libraries(lidar_odom ${catkin_LIBRARIES})
-
-add_executable(lidar_odom_node src/lidar_odom_node.cpp)
-target_link_libraries(lidar_odom_node lidar_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 
 install(DIRECTORY include/${PROJECT_NAME}/
         DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
@@ -139,7 +143,13 @@ install(DIRECTORY plotjuggler/
         DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
         PATTERN ".svn" EXCLUDE)
 
-install(TARGETS visual_odom visual_odom_ros visual_odom_node lidar_odom lidar_odom_node
+install(TARGETS
+    kf_estimation
+    visual_odom
+    visual_odom_ros
+    visual_odom_node
+    lidar_odom
+    lidar_odom_node
   ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
   RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}

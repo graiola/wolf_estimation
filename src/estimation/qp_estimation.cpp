@@ -1,4 +1,4 @@
-#include <wolf_estimation/qp_estimation.h>
+#include "wolf_estimation/estimation/qp_estimation.h"
 #include <OpenSoT/utils/Affine.h>
 
 using namespace OpenSoT;

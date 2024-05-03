@@ -17,8 +17,8 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
-#ifndef ODOM_ESTIMATOR_H
-#define ODOM_ESTIMATOR_H
+#ifndef ROBOT_ODOM_H
+#define ROBOT_ODOM_H
 
 // OpenSoT
 #include <OpenSoT/utils/AutoStack.h>

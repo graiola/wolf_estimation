@@ -31,7 +31,7 @@
 #include <wolf_msgs/ContactForces.h>
 
 // WoLF estimation
-#include "wolf_estimation/robot_odom_ros.h"
+#include "wolf_estimation/robot_odom/robot_odom_ros.h"
 
 int main(int argc, char **argv)
 {
