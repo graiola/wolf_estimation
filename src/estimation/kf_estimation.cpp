@@ -16,7 +16,7 @@ KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, co
   // Load params
   nh.param<std::string>("tf_prefix", tf_prefix_, "");
   nh.param<bool>("visualize", visualize_, false);
-  nh.param<bool>("sta_threshold", compensate_g_, false);
+  nh.param<bool>("compensate_g", compensate_g_, false);
   nh.param<bool>("relative_kin", relative_kin_, true);
   nh.param<double>("imu_process_noise_position", imu_process_noise_position_, 0.02);
   nh.param<double>("imu_process_noise_velocity", imu_process_noise_velocity_, 0.02);
@@ -208,6 +208,7 @@ void KalmanFilterEstimator::update(RobotState& state)
     state.accel_ = state.accel_ + g_;
 
   y_ << ps_, vs_, pzs_;
+
   x_hat_ = a_ * x_hat_ + b_ * state.accel_;
   ct_ = c_.transpose();
   pm_ = a_ * p_ * a_.transpose() + q_;
@@ -294,7 +295,7 @@ KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const ros::NodeHa
 void KalmanFilterEstimatorInterface::reset()
 {
 
-  imu_flag_ = false; motor_flag_ = false; contact_state_flag_ = false; contact_force_flag_ = false;
+  imu_flag_ = false; motor_flag_ = false; contact_state_flag_ = false; contact_force_flag_ = false; initialized_flag_ = false;
 
   robot_state_.pos_.setZero();
   robot_state_.linear_vel_.setZero();
@@ -317,16 +318,33 @@ void KalmanFilterEstimatorInterface::reset()
 
 void KalmanFilterEstimatorInterface::update()
 {
-  if(imu_flag_ & motor_flag_ & contact_state_flag_ & contact_force_flag_)
+  if(initialized_flag_)
   {
-    if (estimator_ != nullptr)
-      estimator_->update(robot_state_);
+    if(imu_flag_ & motor_flag_ & contact_state_flag_ & contact_force_flag_)
+    {
 
-    if(estimator_->computeRelativeKinematics())
-      updateBodyKinematics();
-    else
-      updateKinematics();
+      if(estimator_->computeRelativeKinematics())
+        updateBodyKinematics();
+      else
+        updateKinematics();
+
+      if (estimator_ != nullptr)
+        estimator_->update(robot_state_);
+    }
   }
+  else
+    throw std::runtime_error("Can not update the kalman filter, did you call init first?");
+
+}
+
+void KalmanFilterEstimatorInterface::init(const Eigen::VectorXd &joint_pos, const Eigen::VectorXd &joint_vel, const Eigen::Affine3d &pose)
+{
+  reset();
+  robot_state_.pos_ = pose.translation();
+  wolf_controller_utils::rotToQuat(pose.linear(),robot_state_.quat_);
+  updateJoints(joint_pos,joint_vel);
+
+  initialized_flag_ = true;
 }
 
 void KalmanFilterEstimatorInterface::updateContacts(const std::vector<bool>& contacts)
@@ -353,6 +371,31 @@ void KalmanFilterEstimatorInterface::updateContactForces(const std::vector<Eigen
   for (size_t j = 0; j < 4; ++j)
     robot_state_.contact_force_[j] = forces[j];
   contact_force_flag_ = true;
+}
+
+bool KalmanFilterEstimatorInterface::isInitialized()
+{
+  return initialized_flag_;
+}
+
+const Eigen::Quaterniond& KalmanFilterEstimatorInterface::getOrientation()
+{
+  return robot_state_.quat_;
+}
+
+const Eigen::Vector3d& KalmanFilterEstimatorInterface::getAngularVelocity()
+{
+  return robot_state_.angular_vel_;
+}
+
+const Eigen::Vector3d& KalmanFilterEstimatorInterface::getPosition()
+{
+  return robot_state_.pos_;
+}
+
+const Eigen::Vector3d& KalmanFilterEstimatorInterface::getLinearVelocity()
+{
+  return robot_state_.linear_vel_;
 }
 
 void KalmanFilterEstimatorInterface::updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel)

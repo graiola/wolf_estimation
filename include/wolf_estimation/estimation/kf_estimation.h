@@ -219,6 +219,8 @@ public:
 
   void update();
 
+  void init(const Eigen::VectorXd &joint_pos, const Eigen::VectorXd &joint_vel, const Eigen::Affine3d &pose);
+
   void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc, bool relative_meas = true);
 
   void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
@@ -233,14 +235,24 @@ public:
 
   void updateContactForces(const std::vector<Eigen::Vector3d>& forces);
 
-  RobotState robot_state_;
+  bool isInitialized();
+
+  const Eigen::Vector3d& getPosition();
+
+  const Eigen::Vector3d& getLinearVelocity();
+
+  const Eigen::Quaterniond& getOrientation();
+
+  const Eigen::Vector3d& getAngularVelocity();
 
 protected:
 
   virtual void updateBodyKinematics() = 0;
   virtual void updateKinematics() = 0;
 
-  bool imu_flag_, motor_flag_, contact_state_flag_, contact_force_flag_;
+  RobotState robot_state_;
+
+  bool imu_flag_, motor_flag_, contact_state_flag_, contact_force_flag_, initialized_flag_;
 
   Mat3<double> Rbod_;
   Eigen::Quaterniond yaw_;
