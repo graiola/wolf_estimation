@@ -143,6 +143,8 @@ private:
   Vec3<double> dp_f_;
   Vec3<double> omegaBody_;
   Vec3<double> g_;
+  Mat3<double> Rbod_;
+  Vec4<double> pzs_;
 
   Eigen::Matrix<double, 18, 1>  x_hat_;
   Eigen::Matrix<double, 12, 1>  ps_;
@@ -153,6 +155,17 @@ private:
   Eigen::Matrix<double, 28, 28> r_;
   Eigen::Matrix<double, 18, 3>  b_;
   Eigen::Matrix<double, 28, 18> c_;
+  Eigen::Matrix<double, 18, 28> ct_;
+  Eigen::Matrix<double, 28, 1>  y_;
+
+  Eigen::Matrix<double, 18, 18> pm_;
+  Eigen::Matrix<double, 28, 1>  ey_;
+  Eigen::Matrix<double, 28, 28> s_;
+
+  Eigen::Matrix<double, 28, 1>  s_ey_;
+  Eigen::Matrix<double, 28, 18> s_c_;
+
+  Eigen::Matrix<double, 18, 18> I_;
 
 };
 

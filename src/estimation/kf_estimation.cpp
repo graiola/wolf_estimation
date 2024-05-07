@@ -116,21 +116,19 @@ void KalmanFilterEstimator::update(RobotState& state)
   double foot_sensor_noise_velocity = 0.1;
   double foot_height_sensor_noise = 0.001;
 
-  Mat3<double> Rbod;
+  wolf_controller_utils::quatToRot(state.quat_,Rbod_);
 
-  wolf_controller_utils::quatToRot(state.quat_,Rbod);
+  q_.setIdentity();
+  q_.block(0, 0, 3, 3)   = q_.block(0, 0, 3, 3)   * imu_process_noise_position;
+  q_.block(3, 3, 3, 3)   = q_.block(3, 3, 3, 3)   * imu_process_noise_velocity;
+  q_.block(6, 6, 12, 12) = q_.block(6, 6, 12, 12) * foot_process_noise_position;
 
-  Eigen::Matrix<double, 18, 18> q = Eigen::Matrix<double, 18, 18>::Identity();
-  q.block(0, 0, 3, 3) = q_.block(0, 0, 3, 3) * imu_process_noise_position;
-  q.block(3, 3, 3, 3) = q_.block(3, 3, 3, 3) * imu_process_noise_velocity;
-  q.block(6, 6, 12, 12) = q_.block(6, 6, 12, 12) * foot_process_noise_position;
+  r_.setIdentity();
+  r_.block(0, 0, 12, 12)   = r_.block(0, 0, 12, 12)   * foot_sensor_noise_position;
+  r_.block(12, 12, 12, 12) = r_.block(12, 12, 12, 12) * foot_sensor_noise_velocity;
+  r_.block(24, 24, 4, 4)   = r_.block(24, 24, 4, 4)   * foot_height_sensor_noise;
 
-  Eigen::Matrix<double, 28, 28> r = Eigen::Matrix<double, 28, 28>::Identity();
-  r.block(0, 0, 12, 12) = r_.block(0, 0, 12, 12) * foot_sensor_noise_position;
-  r.block(12, 12, 12, 12) = r_.block(12, 12, 12, 12) * foot_sensor_noise_velocity;
-  r.block(24, 24, 4, 4) = r_.block(24, 24, 4, 4) * foot_height_sensor_noise;
-
-  Vec4<double> pzs = Vec4<double>::Zero();
+  pzs_.setZero();
 
   for (int i = 0; i < 4; i++)
   {
@@ -141,27 +139,26 @@ void KalmanFilterEstimator::update(RobotState& state)
     int r_index2 = 12 + i1;
     int r_index3 = 24 + i;
 
-    double high_suspect_number(100);
-    q.block(q_index, q_index, 3, 3) =
-        (state.contact_state_[i] ? 1. : high_suspect_number) * q.block(q_index, q_index, 3, 3);
-    r.block(r_index1, r_index1, 3, 3) = 1. * r.block(r_index1, r_index1, 3, 3);
-    r.block(r_index2, r_index2, 3, 3) =
-        (state.contact_state_[i] ? 1. : high_suspect_number) * r.block(r_index2, r_index2, 3, 3);
-    r(r_index3, r_index3) = (state.contact_state_[i] ? 1. : high_suspect_number) * r(r_index3, r_index3);
+    double high_suspect_number(100); // High variance value
+
+    q_.block(q_index, q_index, 3, 3)   = (state.contact_state_[i] ? 1. : high_suspect_number) * q_.block(q_index, q_index, 3, 3);
+    r_.block(r_index1, r_index1, 3, 3) = 1. * r_.block(r_index1, r_index1, 3, 3);
+    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number) * r_.block(r_index2, r_index2, 3, 3);
+    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : high_suspect_number) * r_(r_index3, r_index3);
 
     // Relative
     if(relative_)
     {
-      p_rel_ = state.bfoot_pos_[i]; // b_pfoot
-      dp_rel_ = state.bfoot_vel_[i]; // b_vfoot
-      p_f_ = Rbod * p_rel_;
+      p_rel_     = state.bfoot_pos_[i]; // b_pfoot
+      dp_rel_    = state.bfoot_vel_[i]; // b_vfoot
+      p_f_       = Rbod_ * p_rel_;
       omegaBody_ = state.angular_vel_;
-      dp_f_ = Rbod * (omegaBody_.cross(p_rel_) + dp_rel_);
+      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_);
     }
     // Absolute
     else
     {
-      p_f_ = state.foot_pos_[i];
+      p_f_  = state.foot_pos_[i];
       dp_f_ = state.foot_vel_[i];
     }
 
@@ -179,24 +176,20 @@ void KalmanFilterEstimator::update(RobotState& state)
   if(compensate_g_)
     state.accel_ = state.accel_ + g_;
 
-  Eigen::Matrix<double, 28, 1> y;
-  y << ps_, vs_, pzs;
+  y_ << ps_, vs_, pzs_;
   x_hat_ = a_ * x_hat_ + b_ * state.accel_;
-  Eigen::Matrix<double, 18, 18> at = a_.transpose();
-  Eigen::Matrix<double, 18, 18> pm = a_ * p_ * at + q;
-  Eigen::Matrix<double, 18, 28> ct = c_.transpose();
-  Eigen::Matrix<double, 28, 1> y_model = c_ * x_hat_;
-  Eigen::Matrix<double, 28, 1> ey = y - y_model;
-  Eigen::Matrix<double, 28, 28> s = c_ * pm * ct + r;
+  ct_ = c_.transpose();
+  pm_ = a_ * p_ * a_.transpose() + q_;
+  ey_ = y_ - (c_ * x_hat_); // ey = y - y_model
+  s_  = c_ * pm_ * ct_ + r_;
 
-  Eigen::Matrix<double, 28, 1> s_ey = s.lu().solve(ey);
-  x_hat_ += pm * ct * s_ey;
+  s_ey_  = s_.lu().solve(ey_);
+  x_hat_ += pm_ * ct_ * s_ey_;
 
-  Eigen::Matrix<double, 28, 18> s_c = s.lu().solve(c_);
-  p_ = (Eigen::Matrix<double, 18, 18>::Identity() - pm * ct * s_c) * pm;
+  s_c_ = s_.lu().solve(c_);
+  p_ = (I_ - pm_ * ct_ * s_c_) * pm_;
 
-  Eigen::Matrix<double, 18, 18> pt = p_.transpose();
-  p_ = (p_ + pt) / 2.0;
+  p_ = (p_ + p_.transpose()) / 2.0;
 
   if (p_.block(0, 0, 2, 2).determinant() > 0.000001)
   {
@@ -205,7 +198,7 @@ void KalmanFilterEstimator::update(RobotState& state)
     p_.block(0, 0, 2, 2) /= 10.;
   }
 
-  state.pos_ = x_hat_.block(0, 0, 3, 1);
+  state.pos_        = x_hat_.block(0, 0, 3, 1);
   state.linear_vel_ = x_hat_.block(3, 0, 3, 1);
 }
 
@@ -262,7 +255,8 @@ KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const ros::NodeHa
   kf_ros_ = std::make_shared<KalmanFilterEstimatorRos>(node_handle,dt,visualize);
 }
 
-void KalmanFilterEstimatorInterface::reset() {
+void KalmanFilterEstimatorInterface::reset()
+{
 
   imu_flag_ = false; motor_flag_ = false; contact_state_flag_ = false; contact_force_flag_ = false;
 
