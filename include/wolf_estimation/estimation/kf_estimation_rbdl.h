@@ -18,7 +18,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorRbdl> Ptr;
 
-    KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
+    KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt);
 
     virtual ~KalmanFilterEstimatorRbdl() {}
 
@@ -29,6 +29,15 @@ private:
 
     XBot::ModelInterface::Ptr robot_;
     wolf_controller_utils::SRDFParser parser_;
+
+    Eigen::VectorXd q_;
+    Eigen::VectorXd v_;
+
+    Eigen::Vector3d rpy_;
+    Eigen::Affine3d floating_base_pose_;
+    Eigen::Vector6d floating_base_twist_;
+    Eigen::Affine3d foot_pose_;
+    Eigen::Vector6d foot_twist_;
 
 };
 

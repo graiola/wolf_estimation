@@ -2,8 +2,8 @@
 
 using namespace wolf_estimation;
 
-KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt, bool visualize)
-  :KalmanFilterEstimatorInterface (node_handle,dt,visualize)
+KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt)
+  :KalmanFilterEstimatorInterface(node_handle,dt)
 {
 
   parser_.parseSRDF(node_handle.getNamespace());
@@ -29,87 +29,74 @@ KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const ros::NodeHandle& node
   std::string model_type = "RBDL";
   opt.set_parameter<std::string>("model_type", model_type);
   robot_ = XBot::ModelInterface::getModel(opt);
+
+  q_.resize(robot_->getEnabledJointNames().size());
+  v_.resize(robot_->getEnabledJointNames().size());
 }
 
-void KalmanFilterEstimatorRbdl::updateBodyKinematics() // FIXME
+void KalmanFilterEstimatorRbdl::updateBodyKinematics()
 {
-  Eigen::VectorXd q(robot_->getEnabledJointNames().size()), v(robot_->getEnabledJointNames().size());
-
-  q.setZero();
-  v.setZero();
+  q_.setZero();
+  v_.setZero();
 
   // body frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {
-      q(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos;
-      v(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel;
+      q_(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos_;
+      v_(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel_;
     }
 
-  robot_->setJointVelocity(v);
-  robot_->setJointPosition(q);
-  //robot_->setFloatingBaseOrientation(floating_base_pose_.linear());
-  //robot_->setFloatingBaseAngularVelocity(floating_base_velocity_.segment(3,3));
-  //robot_->setFloatingBaseState(floating_base_pose_,floating_base_velocity_); // This should trigger the update of the model
+  robot_->setJointVelocity(v_);
+  robot_->setJointPosition(q_);
   robot_->update();
-
-  Eigen::Affine3d foot_pose;
-  Eigen::Vector6d foot_twist;
 
   for (int leg = 0; leg < 4; ++leg)
   {
-    robot_->getPose(LEG_PREFIX[leg] + "_foot", parser_.getBaseLinkName(), foot_pose);
-    robot_->getVelocityTwist(LEG_PREFIX[leg] + "_foot", parser_.getBaseLinkName(), foot_twist);
+    robot_->getPose(LEG_PREFIX[leg] + "_foot", parser_.getBaseLinkName(), foot_pose_);
+    robot_->getVelocityTwist(LEG_PREFIX[leg] + "_foot", parser_.getBaseLinkName(), foot_twist_);
 
-    robot_state_.bfoot_pos_[leg] = foot_pose.translation();
-    robot_state_.bfoot_vel_[leg] = foot_twist.head(3);
+    robot_state_.bfoot_pos_[leg] = foot_pose_.translation();
+    robot_state_.bfoot_vel_[leg] = foot_twist_.head(3);
   }
 }
 
 void KalmanFilterEstimatorRbdl::updateKinematics()
 {
-  Eigen::VectorXd q(robot_->getEnabledJointNames().size()), v(robot_->getEnabledJointNames().size());
-
-  q.setZero();
-  v.setZero();
+  q_.setZero();
+  v_.setZero();
 
   // body frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {
-      q(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos;
-      v(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel;
+      q_(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos_;
+      v_(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel_;
     }
 
-  Eigen::Vector3d rpy;
-  Eigen::Affine3d floating_base_pose;
-  Eigen::Vector6d floating_base_twist;
+  wolf_controller_utils::quatToRpy(robot_state_.quat_,rpy_);
 
-  wolf_controller_utils::quatToRpy(robot_state_.quat_,rpy);
+  q_.head(6) << robot_state_.pos_, rpy_;
+  v_.head(6) << robot_state_.linear_vel_, robot_state_.angular_vel_;
 
-  q.head(6) << robot_state_.pos_, rpy;
-  v.head(6) << robot_state_.linear_vel_, robot_state_.angular_vel_;
+  floating_base_pose_.translation() = q_.head(3);
+  floating_base_pose_.linear() = robot_state_.quat_.toRotationMatrix();
 
-  floating_base_pose.translation() = q.head(3);
-  floating_base_pose.linear() = robot_state_.quat_.toRotationMatrix();
+  floating_base_twist_.head(3) = robot_state_.linear_vel_;
+  floating_base_twist_.tail(3) = robot_state_.angular_vel_;
 
-  floating_base_twist.head(3) = robot_state_.linear_vel_;
-  floating_base_twist.tail(3) = robot_state_.angular_vel_;
-
-  robot_->setJointVelocity(v);
-  robot_->setJointPosition(q);
-  robot_->setFloatingBaseState(floating_base_pose,floating_base_twist); // This should trigger the update of the model
+  robot_->setJointVelocity(v_);
+  robot_->setJointPosition(q_);
+  robot_->setFloatingBaseState(floating_base_pose_,floating_base_twist_);
   robot_->update();
 
-  Eigen::Affine3d foot_pose;
-  Eigen::Vector6d foot_twist;
 
   for (int leg = 0; leg < 4; ++leg)
   {
-    robot_->getPose(LEG_PREFIX[leg] + "_foot", foot_pose);
-    robot_->getVelocityTwist(LEG_PREFIX[leg] + "_foot", foot_twist);
+    robot_->getPose(LEG_PREFIX[leg] + "_foot", foot_pose_);
+    robot_->getVelocityTwist(LEG_PREFIX[leg] + "_foot", foot_twist_);
 
-    robot_state_.foot_pos_[leg] = foot_pose.translation();
-    robot_state_.foot_vel_[leg] = foot_twist.head(3);
+    robot_state_.foot_pos_[leg] = foot_pose_.translation();
+    robot_state_.foot_vel_[leg] = foot_twist_.head(3);
   }
 }

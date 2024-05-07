@@ -14,8 +14,8 @@ using namespace wolf_estimation;
 static std::shared_ptr<pinocchio::Model> _pin_bmodel, _pin_model;
 static std::shared_ptr<pinocchio::Data> _pin_bdata, _pin_data;
 
-KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt, bool visualize)
-    :KalmanFilterEstimatorInterface(node_handle,dt,visualize)
+KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt)
+  :KalmanFilterEstimatorInterface(node_handle,dt)
 {
   // Get the URDF on param server, then build model and data
   std::string urdf_string;
@@ -41,20 +41,29 @@ KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const ros::NodeHa
   for(unsigned int i=0;i<bjoint_names.size();i++)
     ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model loading joint["<<i<<"]: "<<bjoint_names[i]);
   ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model joints vector size: "<<_pin_bmodel->nq);
+
+  q_.resize(_pin_model->nq);
+  v_.resize(_pin_model->nv);
+
+  qb_.resize(_pin_bmodel->nq);
+  vb_.resize(_pin_bmodel->nv);
 }
 
 void KalmanFilterEstimatorPinocchio::updateBodyKinematics()
 {
-  Eigen::VectorXd q(_pin_bmodel->nq), v(_pin_bmodel->nv);
+
+  qb_.setZero();
+  vb_.setZero();
+
   // body frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {
-      q(leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos;
-      v(leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel;
+      qb_(leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos_;
+      vb_(leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel_;
     }
 
-  pinocchio::forwardKinematics(*_pin_bmodel, *_pin_bdata, q, v);
+  pinocchio::forwardKinematics(*_pin_bmodel, *_pin_bdata, qb_, vb_);
   pinocchio::computeJointJacobians(*_pin_bmodel, *_pin_bdata);
   pinocchio::updateFramePlacements(*_pin_bmodel, *_pin_bdata);
 
@@ -70,20 +79,21 @@ void KalmanFilterEstimatorPinocchio::updateBodyKinematics()
 
 void KalmanFilterEstimatorPinocchio::updateKinematics()
 {
+  q_.setZero();
+  v_.setZero();
 
-  Eigen::VectorXd q(_pin_model->nq), v(_pin_model->nv);
   // world frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {
-      q(7 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos;
-      v(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel;
+      q_(7 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].pos_;
+      v_(6 + leg * 3 + joint) = leg_joints_[leg].joints_[joint].vel_;
     }
 
-  q.head(7) << robot_state_.pos_, robot_state_.quat_.coeffs();
-  v.head(6) << robot_state_.linear_vel_, robot_state_.angular_vel_;
+  q_.head(7) << robot_state_.pos_, robot_state_.quat_.coeffs();
+  v_.head(6) << robot_state_.linear_vel_, robot_state_.angular_vel_;
 
-  pinocchio::forwardKinematics(*_pin_model, *_pin_data, q, v);
+  pinocchio::forwardKinematics(*_pin_model, *_pin_data, q_, v_);
   pinocchio::computeJointJacobians(*_pin_model, *_pin_data);
   pinocchio::updateFramePlacements(*_pin_model, *_pin_data);
 

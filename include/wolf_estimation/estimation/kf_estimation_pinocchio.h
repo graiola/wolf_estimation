@@ -12,7 +12,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorPinocchio> Ptr;
 
-    KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
+    KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt);
 
     virtual ~KalmanFilterEstimatorPinocchio() {}
 
@@ -22,6 +22,12 @@ private:
     virtual void updateKinematics();
 
     std::shared_ptr<urdf::ModelInterface> urdf_ = nullptr;
+
+    Eigen::VectorXd q_;
+    Eigen::VectorXd v_;
+
+    Eigen::VectorXd qb_;
+    Eigen::VectorXd vb_;
 
 };
 

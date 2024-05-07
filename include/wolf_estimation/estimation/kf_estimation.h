@@ -111,8 +111,8 @@ struct RobotState
 
 struct LegJoint
 {
-  double pos;
-  double vel;
+  double pos_;
+  double vel_;
 };
 
 struct LegJoints
@@ -125,15 +125,27 @@ class KalmanFilterEstimator
 public:
   typedef std::shared_ptr<KalmanFilterEstimator> Ptr;
 
-  KalmanFilterEstimator(const double& dt, bool relative = true, bool compensate_g = false);
+  KalmanFilterEstimator(const double& dt);
   void update(RobotState& state);
 
   bool computeRelativeKinematics();
 
-private:
+  Mat6<double> getCovariance();
 
-  bool relative_;
+protected:
+
+  bool relative_kin_;
   bool compensate_g_;
+
+  double imu_process_noise_position_;
+  double imu_process_noise_velocity_;
+  double foot_process_noise_position_;
+
+  double foot_sensor_noise_position_;
+  double foot_sensor_noise_velocity_;
+  double foot_height_sensor_noise_;
+
+private:
 
   void reset(const double& dt);
 
@@ -146,6 +158,7 @@ private:
   Mat3<double> Rbod_;
   Vec4<double> pzs_;
 
+  // state: [ x y z xd yd zd feet_pos, feet_vel]
   Eigen::Matrix<double, 18, 1>  x_hat_;
   Eigen::Matrix<double, 12, 1>  ps_;
   Eigen::Matrix<double, 12, 1>  vs_;
@@ -169,17 +182,15 @@ private:
 
 };
 
-class KalmanFilterEstimatorRos
+class KalmanFilterEstimatorRos : public KalmanFilterEstimator
 {
 public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
 
-  KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt, bool visualize = false);
+  KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt);
   ~KalmanFilterEstimatorRos(){};
   void update(RobotState& state);
-
-  bool computeRelativeKinematics();
 
 private:
   std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
@@ -189,9 +200,8 @@ private:
   Eigen::Vector3d last_position_;
   tf2_ros::TransformBroadcaster tf_br_;
 
-  KalmanFilterEstimator::Ptr kf_ = nullptr;
-
   bool visualize_;
+  std::string tf_prefix_;
 };
 
 class KalmanFilterEstimatorInterface
@@ -201,7 +211,7 @@ public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorInterface> Ptr;
 
-  KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
+  KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt);
 
   virtual ~KalmanFilterEstimatorInterface() {}
 
@@ -209,7 +219,7 @@ public:
 
   void update();
 
-  void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc);
+  void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc, bool relative_meas = true);
 
   void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
 
@@ -232,9 +242,12 @@ protected:
 
   bool imu_flag_, motor_flag_, contact_state_flag_, contact_force_flag_;
 
+  Mat3<double> Rbod_;
+  Eigen::Quaterniond yaw_;
+
   double initial_yaw_;
 
-  KalmanFilterEstimatorRos::Ptr kf_ros_ = nullptr;
+  KalmanFilterEstimatorRos::Ptr estimator_ = nullptr;
 
   LegJoints leg_joints_[4];
 
