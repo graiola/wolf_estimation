@@ -1,4 +1,4 @@
-#ifndef KF_ESTIMATION_H
+﻿#ifndef KF_ESTIMATION_H
 #define KF_ESTIMATION_H
 
 #include <ros/ros.h>
@@ -12,7 +12,6 @@
 #include <Eigen/Geometry>
 
 namespace wolf_estimation {
-
 
 // Rotation Matrix
 template <typename T>
@@ -102,69 +101,131 @@ const static std::string LEG_PREFIX[4] = { "lf", "lh", "rf", "rh" };
 
 struct RobotState
 {
-    Eigen::Quaterniond quat_;
-    Eigen::Vector3d pos_, linear_vel_, angular_vel_, accel_;
-    Eigen::Vector3d foot_pos_[4], foot_vel_[4];
-    Eigen::Vector3d bfoot_pos_[4], bfoot_vel_[4];
-    bool contact_state_[4];
+  Eigen::Quaterniond quat_;
+  Eigen::Vector3d pos_, linear_vel_, angular_vel_, accel_;
+  Eigen::Vector3d foot_pos_[4], foot_vel_[4];
+  Eigen::Vector3d bfoot_pos_[4], bfoot_vel_[4];
+  bool contact_state_[4];
+  Eigen::Vector3d contact_force_[4];
 };
 
 struct LegJoint
 {
-    double pos;
-    double vel;
+  double pos;
+  double vel;
 };
 
 struct LegJoints
 {
-    LegJoint joints_[3];
+  LegJoint joints_[3];
 };
 
 class KalmanFilterEstimator
 {
 public:
-    typedef std::shared_ptr<KalmanFilterEstimator> Ptr;
+  typedef std::shared_ptr<KalmanFilterEstimator> Ptr;
 
-    KalmanFilterEstimator(const double& dt);
-    void update(RobotState& state);
+  KalmanFilterEstimator(const double& dt, bool relative = true, bool compensate_g = false);
+  void update(RobotState& state);
+
+  bool computeRelativeKinematics();
 
 private:
 
-    void reset(const double& dt);
+  bool relative_;
+  bool compensate_g_;
 
-    Eigen::Matrix<double, 18, 1> x_hat_;
-    Eigen::Matrix<double, 12, 1> ps_;
-    Eigen::Matrix<double, 12, 1> vs_;
-    Eigen::Matrix<double, 18, 18> a_;
-    Eigen::Matrix<double, 18, 18> q_;
-    Eigen::Matrix<double, 18, 18> p_;
-    Eigen::Matrix<double, 28, 28> r_;
-    Eigen::Matrix<double, 18, 3> b_;
-    Eigen::Matrix<double, 28, 18> c_;
+  void reset(const double& dt);
+
+  Vec3<double> p_rel_;
+  Vec3<double> dp_rel_;
+  Vec3<double> p_f_;
+  Vec3<double> dp_f_;
+  Vec3<double> omegaBody_;
+  Vec3<double> g_;
+
+  Eigen::Matrix<double, 18, 1>  x_hat_;
+  Eigen::Matrix<double, 12, 1>  ps_;
+  Eigen::Matrix<double, 12, 1>  vs_;
+  Eigen::Matrix<double, 18, 18> a_;
+  Eigen::Matrix<double, 18, 18> q_;
+  Eigen::Matrix<double, 18, 18> p_;
+  Eigen::Matrix<double, 28, 28> r_;
+  Eigen::Matrix<double, 18, 3>  b_;
+  Eigen::Matrix<double, 28, 18> c_;
+
 };
-
 
 class KalmanFilterEstimatorRos
 {
 public:
 
-    typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
+  typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
 
-    KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt, bool visualize = false);
-    ~KalmanFilterEstimatorRos(){};
-    void update(RobotState& state);
+  KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt, bool visualize = false);
+  ~KalmanFilterEstimatorRos(){};
+  void update(RobotState& state);
+
+  bool computeRelativeKinematics();
 
 private:
-    std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
-    std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Path>> path_pub_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
+  std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Path>> path_pub_;
 
-    ros::Time last_publish_;
-    Eigen::Vector3d last_position_;
-    tf2_ros::TransformBroadcaster tf_br_;
+  ros::Time last_publish_;
+  Eigen::Vector3d last_position_;
+  tf2_ros::TransformBroadcaster tf_br_;
 
-    KalmanFilterEstimator::Ptr kf_;
+  KalmanFilterEstimator::Ptr kf_ = nullptr;
 
-    bool visualize_;
+  bool visualize_;
+};
+
+class KalmanFilterEstimatorInterface
+{
+
+public:
+
+  typedef std::shared_ptr<KalmanFilterEstimatorInterface> Ptr;
+
+  KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt = 0.001, bool visualize = false);
+
+  virtual ~KalmanFilterEstimatorInterface() {}
+
+  void reset();
+
+  void update();
+
+  void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc);
+
+  void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
+
+  void updateJoints(const std::vector<double>& joint_pos, const std::vector<double>& joint_vel);
+
+  void updateContacts(const std::vector<bool>& contacts);
+
+  void updateContact(unsigned int id, bool contact);
+
+  void updateContactForce(unsigned int id, const Eigen::Vector3d& force);
+
+  void updateContactForces(const std::vector<Eigen::Vector3d>& forces);
+
+  RobotState robot_state_;
+
+protected:
+
+  virtual void updateBodyKinematics() = 0;
+  virtual void updateKinematics() = 0;
+
+  bool imu_flag_, motor_flag_, contact_state_flag_, contact_force_flag_;
+
+  double initial_yaw_;
+
+  KalmanFilterEstimatorRos::Ptr kf_ros_ = nullptr;
+
+  LegJoints leg_joints_[4];
+
+  Eigen::Vector3d initial_rpy_;
 };
 
 } // namespace

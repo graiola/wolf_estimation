@@ -48,7 +48,7 @@ endif()
 list(APPEND EXPORT_LIBS "kf_estimation" "visual_odom" "visual_odom_ros" "lidar_odom")
 
 if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
-    list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros")
+    list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
     set(COMPILE_ROBOT_ODOM true)
     set(COMPILE_KF_ESTIMATION_QP true)
 else()
@@ -80,27 +80,6 @@ catkin_package(
   CATKIN_DEPENDS wolf_msgs
   INCLUDE_DIRS include)
 
-if (${COMPILE_ROBOT_ODOM})
-
-    add_library(qp_estimation src/estimation/qp_estimation.cpp)
-    target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
-
-    add_library(robot_odom src/robot_odom/robot_odom.cpp)
-    target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
-
-    add_library(robot_odom_ros src/robot_odom/robot_odom_ros.cpp)
-    target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
-
-    add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
-    target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
-
-    install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node
-            ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
-            
-endif()
-
 add_library(visual_odom src/visual_odom/visual_odom.cpp)
 target_link_libraries(visual_odom ${catkin_LIBRARIES})
 
@@ -118,6 +97,30 @@ target_link_libraries(lidar_odom_node lidar_odom ${catkin_LIBRARIES} ${rt_logger
 
 add_library(kf_estimation src/estimation/kf_estimation.cpp)
 target_link_libraries(kf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+if (${COMPILE_ROBOT_ODOM})
+
+    add_library(qp_estimation src/estimation/qp_estimation.cpp)
+    target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+
+    add_library(robot_odom src/robot_odom/robot_odom.cpp)
+    target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+
+    add_library(robot_odom_ros src/robot_odom/robot_odom_ros.cpp)
+    target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+    add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
+    target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+
+    add_library(kf_estimation_rbdl src/estimation/kf_estimation_rbdl.cpp)
+    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${catkin_LIBRARIES})
+
+    install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node kf_estimation_rbdl
+            ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+            LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
+            RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+            
+endif()
 
 if (${COMPILE_KF_ESTIMATION_PINOCCHIO})
 

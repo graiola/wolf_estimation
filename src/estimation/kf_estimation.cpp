@@ -91,7 +91,15 @@ void KalmanFilterEstimatorRos::update(RobotState& state)
   }
 }
 
-KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
+bool KalmanFilterEstimatorRos::computeRelativeKinematics()
+{
+  return kf_->computeRelativeKinematics();
+}
+
+KalmanFilterEstimator::KalmanFilterEstimator(const double& dt, bool relative, bool compensate_g)
+  :relative_(relative)
+  ,compensate_g_(compensate_g)
+  ,g_(0, 0, -9.81)
 {
   reset(dt);
 }
@@ -141,18 +149,24 @@ void KalmanFilterEstimator::update(RobotState& state)
         (state.contact_state_[i] ? 1. : high_suspect_number) * r.block(r_index2, r_index2, 3, 3);
     r(r_index3, r_index3) = (state.contact_state_[i] ? 1. : high_suspect_number) * r(r_index3, r_index3);
 
-    // Non usare questi valori relativi
-    Vec3<double> p_rel = state.bfoot_pos_[i]; // b_pfoot
-    Vec3<double> dp_rel = state.bfoot_vel_[i]; // b_vfoot
-    Vec3<double> p_f = Rbod * p_rel;
-    Vec3<double> omegaBody = state.angular_vel_;
-    Vec3<double> dp_f = Rbod * (omegaBody.cross(p_rel) + dp_rel);
+    // Relative
+    if(relative_)
+    {
+      p_rel_ = state.bfoot_pos_[i]; // b_pfoot
+      dp_rel_ = state.bfoot_vel_[i]; // b_vfoot
+      p_f_ = Rbod * p_rel_;
+      omegaBody_ = state.angular_vel_;
+      dp_f_ = Rbod * (omegaBody_.cross(p_rel_) + dp_rel_);
+    }
+    // Absolute
+    else
+    {
+      p_f_ = state.foot_pos_[i];
+      dp_f_ = state.foot_vel_[i];
+    }
 
-    //Vec3<double> p_f = state.foot_pos_[i];
-    //Vec3<double> dp_f = state.foot_vel_[i];
-
-    ps_.segment(i1, 3) = -p_f;
-    vs_.segment(i1, 3) = -dp_f;
+    ps_.segment(i1, 3) = -p_f_;
+    vs_.segment(i1, 3) = -dp_f_;
 
     // test
     //        pzs(i) = state.foot_pos_[i].z();
@@ -162,12 +176,12 @@ void KalmanFilterEstimator::update(RobotState& state)
     //        vs_.segment(3 * i, 3) = state.linear_vel_ - state.foot_vel_[i];
   }
 
-  Vec3<double> g(0, 0, -9.81);
-  Vec3<double> accel = state.accel_;// + g;
+  if(compensate_g_)
+    state.accel_ = state.accel_ + g_;
 
   Eigen::Matrix<double, 28, 1> y;
   y << ps_, vs_, pzs;
-  x_hat_ = a_ * x_hat_ + b_ * accel;
+  x_hat_ = a_ * x_hat_ + b_ * state.accel_;
   Eigen::Matrix<double, 18, 18> at = a_.transpose();
   Eigen::Matrix<double, 18, 18> pm = a_ * p_ * at + q;
   Eigen::Matrix<double, 18, 28> ct = c_.transpose();
@@ -193,6 +207,11 @@ void KalmanFilterEstimator::update(RobotState& state)
 
   state.pos_ = x_hat_.block(0, 0, 3, 1);
   state.linear_vel_ = x_hat_.block(3, 0, 3, 1);
+}
+
+bool KalmanFilterEstimator::computeRelativeKinematics()
+{
+  return relative_;
 }
 
 void KalmanFilterEstimator::reset(const double& dt)
@@ -234,4 +253,127 @@ void KalmanFilterEstimator::reset(const double& dt)
   q_.block(3, 3, 3, 3) = (dt * 9.81f / 20.f) * Eigen::Matrix<double, 3, 3>::Identity();
   q_.block(6, 6, 12, 12) = dt * Eigen::Matrix<double, 12, 12>::Identity();
   r_.setIdentity();
+}
+
+KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt, bool visualize)
+{
+  reset();
+
+  kf_ros_ = std::make_shared<KalmanFilterEstimatorRos>(node_handle,dt,visualize);
+}
+
+void KalmanFilterEstimatorInterface::reset() {
+
+  imu_flag_ = false; motor_flag_ = false; contact_state_flag_ = false; contact_force_flag_ = false;
+
+  robot_state_.pos_.setZero();
+  robot_state_.linear_vel_.setZero();
+  robot_state_.angular_vel_.setZero();
+  robot_state_.accel_.setZero();
+  robot_state_.quat_.normalize();
+
+  for (int j = 0; j < 4; ++j)
+  {
+    robot_state_.foot_pos_[j].setZero();
+    robot_state_.foot_vel_[j].setZero();
+    robot_state_.bfoot_pos_[j].setZero();
+    robot_state_.bfoot_vel_[j].setZero();
+  }
+
+  initial_yaw_ = 0.0;
+  initial_rpy_.setZero();
+
+}
+
+void KalmanFilterEstimatorInterface::update()
+{
+  if(imu_flag_ & motor_flag_ & contact_state_flag_ & contact_force_flag_)
+  {
+    if (kf_ros_ != nullptr)
+      kf_ros_->update(robot_state_);
+
+    if(kf_ros_->computeRelativeKinematics())
+      updateBodyKinematics();
+    else
+      updateKinematics();
+  }
+}
+
+void KalmanFilterEstimatorInterface::updateContacts(const std::vector<bool>& contacts)
+{
+  for (size_t j = 0; j < 4; ++j)
+    robot_state_.contact_state_[j] = contacts[j];
+  contact_state_flag_ = true;
+}
+
+void KalmanFilterEstimatorInterface::updateContact(unsigned int id, bool contact)
+{
+  robot_state_.contact_state_[id] = contact;
+  contact_state_flag_ = true;
+}
+
+void KalmanFilterEstimatorInterface::updateContactForce(unsigned int id, const Eigen::Vector3d& force)
+{
+  robot_state_.contact_force_[id] = force;
+  contact_force_flag_ = true;
+}
+
+void KalmanFilterEstimatorInterface::updateContactForces(const std::vector<Eigen::Vector3d>& forces)
+{
+  for (size_t j = 0; j < 4; ++j)
+    robot_state_.contact_force_[j] = forces[j];
+  contact_force_flag_ = true;
+}
+
+void KalmanFilterEstimatorInterface::updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel)
+{
+  assert(joint_pos.size() == joint_vel.size());
+  for(size_t leg = 0; leg < 4; ++leg)
+    for (size_t joint = 0; joint < 3; ++joint)
+    {
+      leg_joints_[leg].joints_[joint].pos = joint_pos(6 + (3 * leg) + joint);
+      leg_joints_[leg].joints_[joint].vel = joint_vel(6 + (3 * leg) + joint);
+    }
+
+  motor_flag_ = true;
+}
+
+void KalmanFilterEstimatorInterface::updateJoints(const std::vector<double>& joint_pos, const std::vector<double>& joint_vel)
+{
+  assert(joint_pos.size() == joint_vel.size());
+  for(size_t leg = 0; leg < 4; ++leg)
+    for (size_t joint = 0; joint < 3; ++joint)
+    {
+      leg_joints_[leg].joints_[joint].pos = joint_pos[6 + (3 * leg) + joint];
+      leg_joints_[leg].joints_[joint].vel = joint_vel[6 + (3 * leg) + joint];
+    }
+
+  motor_flag_ = true;
+}
+
+
+void KalmanFilterEstimatorInterface::updateImu(const Eigen::Quaterniond& orientation, const Eigen::Vector3d& angular_vel, const Eigen::Vector3d& linear_acc)
+{
+
+  robot_state_.quat_ = orientation;
+
+  Mat3<double> Rbod;
+
+  wolf_controller_utils::quatToRot(robot_state_.quat_,Rbod);
+
+  if (initial_yaw_ == 0.0)
+  {
+    wolf_controller_utils::quatToRpy(robot_state_.quat_,initial_rpy_);
+    initial_yaw_ = initial_rpy_(2);
+  }
+
+  Eigen::Quaterniond yaw;
+
+  wolf_controller_utils::rpyToQuat(0,0,-initial_yaw_,yaw);
+
+  robot_state_.quat_ *= yaw;
+  robot_state_.angular_vel_ = Rbod * angular_vel;
+  robot_state_.accel_ = Rbod * linear_acc;
+
+  imu_flag_ = true;
 }
