@@ -14,7 +14,7 @@ KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, co
   ,tf_prefix_("")
 {
   // Load params
-  nh.param<bool>("visualize",        visualize_,    true);
+  nh.param<bool>("visualize",        visualize_,    false);
   nh.param<bool>("compensate_g",     compensate_g_, false);
   nh.param<bool>("relative_kin",     relative_kin_, true);
   nh.param<std::string>("tf_prefix", tf_prefix_,    "");
