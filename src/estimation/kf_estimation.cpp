@@ -14,16 +14,16 @@ KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, co
   ,tf_prefix_("")
 {
   // Load params
-  nh.param<std::string>("tf_prefix", tf_prefix_, "");
-  nh.param<bool>("visualize", visualize_, false);
-  nh.param<bool>("compensate_g", compensate_g_, false);
-  nh.param<bool>("relative_kin", relative_kin_, true);
-  nh.param<double>("imu_process_noise_position", imu_process_noise_position_, 0.02);
-  nh.param<double>("imu_process_noise_velocity", imu_process_noise_velocity_, 0.02);
+  nh.param<bool>("visualize",        visualize_,    true);
+  nh.param<bool>("compensate_g",     compensate_g_, false);
+  nh.param<bool>("relative_kin",     relative_kin_, true);
+  nh.param<std::string>("tf_prefix", tf_prefix_,    "");
+  nh.param<double>("imu_process_noise_position",  imu_process_noise_position_,  0.02);
+  nh.param<double>("imu_process_noise_velocity",  imu_process_noise_velocity_,  0.02);
   nh.param<double>("foot_process_noise_position", foot_process_noise_position_, 0.002);
-  nh.param<double>("foot_sensor_noise_position", foot_sensor_noise_position_, 0.005);
-  nh.param<double>("foot_sensor_noise_velocity", foot_sensor_noise_velocity_, 0.1);
-  nh.param<double>("foot_height_sensor_noise", foot_height_sensor_noise_, 0.001);
+  nh.param<double>("foot_sensor_noise_position",  foot_sensor_noise_position_,  0.005);
+  nh.param<double>("foot_sensor_noise_velocity",  foot_sensor_noise_velocity_,  0.1);
+  nh.param<double>("foot_height_sensor_noise",    foot_height_sensor_noise_,    0.001);
 
   wolf_controller_utils::fixTFprefix(tf_prefix_);
 
@@ -164,7 +164,6 @@ void KalmanFilterEstimator::update(RobotState& state)
 
   // Initialize other variables
   pzs_.setZero(); // Initialize a zero vector
-  x_hat_.setZero(); // Initialize estimated state vector to zero
 
   // Loop through each foot (4 feet)
   for (int i = 0; i < 4; i++)
