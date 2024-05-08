@@ -180,6 +180,8 @@ private:
 
   Eigen::Matrix<double, 18, 18> I_;
 
+  double high_suspect_number_;
+
 };
 
 class KalmanFilterEstimatorRos : public KalmanFilterEstimator

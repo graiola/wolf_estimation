@@ -39,7 +39,6 @@ void KalmanFilterEstimatorRbdl::updateBodyKinematics()
   q_.setZero();
   v_.setZero();
 
-  // body frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {
@@ -66,7 +65,6 @@ void KalmanFilterEstimatorRbdl::updateKinematics()
   q_.setZero();
   v_.setZero();
 
-  // body frame
   for (int leg = 0; leg < 4; ++leg)
     for (int joint = 0; joint < 3; ++joint)
     {

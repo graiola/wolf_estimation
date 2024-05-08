@@ -147,89 +147,96 @@ KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
 void KalmanFilterEstimator::update(RobotState& state)
 {
 
-  wolf_controller_utils::quatToRot(state.quat_,Rbod_);
+  // Initialization of Kalman filter parameters and state variables
+  wolf_controller_utils::quatToRot(state.quat_,Rbod_); // Convert quaternion to rotation matrix
 
-  q_.setIdentity();
+  // Initialize process noise covariance matrix
+  q_.setIdentity(); // Set Q to identity matrix
   q_.block(0, 0, 3, 3)   = q_.block(0, 0, 3, 3)   * imu_process_noise_position_;
   q_.block(3, 3, 3, 3)   = q_.block(3, 3, 3, 3)   * imu_process_noise_velocity_;
   q_.block(6, 6, 12, 12) = q_.block(6, 6, 12, 12) * foot_process_noise_position_;
 
-  r_.setIdentity();
+  // Initialize measurement noise covariance matrix
+  r_.setIdentity(); // Set R to identity matrix
   r_.block(0, 0, 12, 12)   = r_.block(0, 0, 12, 12)   * foot_sensor_noise_position_;
   r_.block(12, 12, 12, 12) = r_.block(12, 12, 12, 12) * foot_sensor_noise_velocity_;
   r_.block(24, 24, 4, 4)   = r_.block(24, 24, 4, 4)   * foot_height_sensor_noise_;
 
-  pzs_.setZero();
+  // Initialize other variables
+  pzs_.setZero(); // Initialize a zero vector
+  x_hat_.setZero(); // Initialize estimated state vector to zero
 
+  // Loop through each foot (4 feet)
   for (int i = 0; i < 4; i++)
   {
+    // Compute indices for accessing matrices
     int i1 = 3 * i;
-
     int q_index = 6 + i1;
     int r_index1 = i1;
     int r_index2 = 12 + i1;
     int r_index3 = 24 + i;
 
-    double high_suspect_number(100); // High variance value, TODO it could be scaled with the force value at each foot
+    // Set process noise covariance based on contact state
+    q_.block(q_index,  q_index,  3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number_) * q_.block(q_index, q_index, 3, 3);
 
-    q_.block(q_index, q_index, 3, 3)   = (state.contact_state_[i] ? 1. : high_suspect_number) * q_.block(q_index, q_index, 3, 3);
+    // Set measurement noise covariance based on contact state
     r_.block(r_index1, r_index1, 3, 3) = 1. * r_.block(r_index1, r_index1, 3, 3);
-    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number) * r_.block(r_index2, r_index2, 3, 3);
-    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : high_suspect_number) * r_(r_index3, r_index3);
+    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number_) * r_.block(r_index2, r_index2, 3, 3);
+    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : high_suspect_number_) * r_(r_index3, r_index3);
 
-    // Relative
+    // Compute relative or absolute foot position and velocity
     if(relative_kin_)
     {
+      // Relative kinematics
       p_rel_     = state.bfoot_pos_[i]; // b_pfoot
       dp_rel_    = state.bfoot_vel_[i]; // b_vfoot
-      p_f_       = Rbod_ * p_rel_;
-      omegaBody_ = state.angular_vel_;
-      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_);
+      p_f_       = Rbod_ * p_rel_; // Transform relative position to body frame
+      omegaBody_ = state.angular_vel_; // Body angular velocity
+      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_); // Transform relative velocity to body frame
     }
-    // Absolute
     else
     {
+      // Absolute kinematics
       p_f_  = state.foot_pos_[i];
       dp_f_ = state.foot_vel_[i];
     }
 
-    ps_.segment(i1, 3) = -p_f_;
-    vs_.segment(i1, 3) = -dp_f_;
-
-    // test
-    //        pzs_(i) = state.foot_pos_[i].z();
-
-    // wrong!
-    //        ps_.segment(3 * i, 3) = state.pos_ - state.foot_pos_[i];
-    //        vs_.segment(3 * i, 3) = state.linear_vel_ - state.foot_vel_[i];
+    // Update position and velocity vectors
+    ps_.segment(i1, 3) = -p_f_; // Negative of foot position
+    vs_.segment(i1, 3) = -dp_f_; // Negative of foot velocity
   }
 
+  // Compensation for gravity if required
   if(compensate_g_)
-    state.accel_ = state.accel_ + g_;
+    state.accel_ = state.accel_ + g_; // Add gravity acceleration to measured acceleration
 
+  // Construct measurement vector y_
   y_ << ps_, vs_, pzs_;
 
-  x_hat_ = a_ * x_hat_ + b_ * state.accel_;
-  ct_ = c_.transpose();
-  pm_ = a_ * p_ * a_.transpose() + q_;
-  ey_ = y_ - (c_ * x_hat_); // ey = y - y_model
-  s_  = c_ * pm_ * ct_ + r_;
+  // Prediction step
+  x_hat_ = a_ * x_hat_ + b_ * state.accel_; // Predicted state update
+  ct_ = c_.transpose(); // Transpose of observation matrix
+  pm_ = a_ * p_ * a_.transpose() + q_; // Predicted covariance update
 
-  s_ey_  = s_.lu().solve(ey_);
-  x_hat_ += pm_ * ct_ * s_ey_;
+  // Update step
+  ey_ = y_ - (c_ * x_hat_); // Compute innovation
+  s_  = c_ * pm_ * ct_ + r_; // Compute innovation covariance
+  s_ey_  = s_.lu().solve(ey_); // Compute Kalman gain
+  x_hat_ += pm_ * ct_ * s_ey_; // Update state estimate
+  s_c_ = s_.lu().solve(c_); // Compute intermediate matrix for covariance update
+  p_ = (I_ - pm_ * ct_ * s_c_) * pm_; // Update covariance matrix
 
-  s_c_ = s_.lu().solve(c_);
-  p_ = (I_ - pm_ * ct_ * s_c_) * pm_;
-
-  p_ = (p_ + p_.transpose()) / 2.0;
-
-  if (p_.block(0, 0, 2, 2).determinant() > 0.000001)
+  // Ensure symmetry and adjust small determinants
+  p_ = (p_ + p_.transpose()) / 2.0; // Ensure symmetry of covariance matrix
+  if (p_.block(0, 0, 2, 2).determinant() > 0.000001) // Check determinant of submatrix
   {
+    // Adjust covariance matrix
     p_.block(0, 2, 2, 16).setZero();
     p_.block(2, 0, 16, 2).setZero();
     p_.block(0, 0, 2, 2) /= 10.;
   }
 
+  // Update estimated position and velocity
   state.pos_        = x_hat_.block(0, 0, 3, 1);
   state.linear_vel_ = x_hat_.block(3, 0, 3, 1);
 }
@@ -246,6 +253,9 @@ Mat6<double> KalmanFilterEstimator::getCovariance()
 
 void KalmanFilterEstimator::reset(const double& dt)
 {
+
+  high_suspect_number_ = 100; // High variance value
+
   x_hat_.setZero(); // w_pcom, w_vcom, w_pfoot
   ps_.setZero();
   vs_.setZero();
@@ -277,12 +287,13 @@ void KalmanFilterEstimator::reset(const double& dt)
   c_(25, 11) = 1.0;
   c_(24, 8) = 1.0;
   p_.setIdentity();
-  p_ = 100. * p_;
+  p_ = high_suspect_number_ * p_;
   q_.setIdentity();
   q_.block(0, 0, 3, 3) = (dt / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
   q_.block(3, 3, 3, 3) = (dt * 9.81 / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
   q_.block(6, 6, 12, 12) = dt * Eigen::Matrix<double, 12, 12>::Identity();
   r_.setIdentity();
+  I_.setIdentity();
 }
 
 KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt)
