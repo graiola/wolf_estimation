@@ -30,6 +30,8 @@ KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const ros::NodeHandle& node
   opt.set_parameter<std::string>("model_type", model_type);
   robot_ = XBot::ModelInterface::getModel(opt);
 
+  robot_state_.mass_ = robot_->getMass();
+
   q_.resize(robot_->getEnabledJointNames().size());
   v_.resize(robot_->getEnabledJointNames().size());
 }

@@ -32,6 +32,8 @@ KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const ros::NodeHa
   _pin_bdata = std::make_shared<pinocchio::Data>(*_pin_bmodel);
   _pin_data = std::make_shared<pinocchio::Data>(*_pin_model);
 
+  robot_state_.mass_ = _pin_data->mass[0];
+
   auto joint_names = _pin_model->names;
   for(unsigned int i=0;i<joint_names.size();i++)
     ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Model loading joint["<<i<<"]: "<<joint_names[i]);

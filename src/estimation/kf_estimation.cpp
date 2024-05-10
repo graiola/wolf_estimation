@@ -14,9 +14,10 @@ KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, co
   ,tf_prefix_("")
 {
   // Load params
-  nh.param<bool>("visualize",        visualize_,    false);
-  nh.param<bool>("compensate_g",     compensate_g_, false);
-  nh.param<bool>("relative_kin",     relative_kin_, true);
+  nh.param<bool>("visualize",        visualize_,     false);
+  nh.param<bool>("compensate_g",     compensate_g_,  false);
+  nh.param<bool>("relative_kin",     relative_kin_,  true);
+  nh.param<bool>("force_scaling",    force_scaling_, false);
   nh.param<std::string>("tf_prefix", tf_prefix_,    "");
   nh.param<double>("imu_process_noise_position",  imu_process_noise_position_,  0.02);
   nh.param<double>("imu_process_noise_velocity",  imu_process_noise_velocity_,  0.02);
@@ -164,6 +165,8 @@ void KalmanFilterEstimator::update(RobotState& state)
 
   // Initialize other variables
   pzs_.setZero(); // Initialize a zero vector
+  double w = 1.0;
+  double nominal_force_z = (state.mass_*g_(2))/4.0;
 
   // Loop through each foot (4 feet)
   for (int i = 0; i < 4; i++)
@@ -175,13 +178,20 @@ void KalmanFilterEstimator::update(RobotState& state)
     int r_index2 = 12 + i1;
     int r_index3 = 24 + i;
 
+    if(force_scaling_)
+    {
+      double force_z = std::abs(state.contact_force_[i].z());
+      double argument = (force_z-2*nominal_force_z)/(nominal_force_z);
+      w = 1.0-std::exp(-0.5 * (argument*argument));
+    }
+
     // Set process noise covariance based on contact state
-    q_.block(q_index,  q_index,  3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number_) * q_.block(q_index, q_index, 3, 3);
+    q_.block(q_index,  q_index,  3, 3) = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * q_.block(q_index, q_index, 3, 3);
 
     // Set measurement noise covariance based on contact state
     r_.block(r_index1, r_index1, 3, 3) = 1. * r_.block(r_index1, r_index1, 3, 3);
-    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : high_suspect_number_) * r_.block(r_index2, r_index2, 3, 3);
-    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : high_suspect_number_) * r_(r_index3, r_index3);
+    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * r_.block(r_index2, r_index2, 3, 3);
+    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * r_(r_index3, r_index3);
 
     // Compute relative or absolute foot position and velocity
     if(relative_kin_)

@@ -107,6 +107,7 @@ struct RobotState
   Eigen::Vector3d bfoot_pos_[4], bfoot_vel_[4];
   bool contact_state_[4];
   Eigen::Vector3d contact_force_[4];
+  double mass_;
 };
 
 struct LegJoint
@@ -136,6 +137,7 @@ protected:
 
   bool relative_kin_;
   bool compensate_g_;
+  bool force_scaling_;
 
   double imu_process_noise_position_;
   double imu_process_noise_velocity_;
