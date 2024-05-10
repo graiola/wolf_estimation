@@ -8,6 +8,8 @@
 
 using namespace wolf_estimation;
 
+#define GRAVITY 9.81
+
 KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt)
   :KalmanFilterEstimator(dt)
   ,visualize_(false)
@@ -140,7 +142,7 @@ void KalmanFilterEstimatorRos::update(RobotState& state)
 KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
   :relative_kin_(true)
   ,compensate_g_(false)
-  ,g_(0, 0, -9.81)
+  ,g_(0, 0, -GRAVITY)
 {
   reset(dt);
 }
@@ -166,7 +168,7 @@ void KalmanFilterEstimator::update(RobotState& state)
   // Initialize other variables
   pzs_.setZero(); // Initialize a zero vector
   double w = 1.0;
-  double nominal_force_z = (state.mass_*g_(2))/4.0;
+  double nominal_force_z = (state.mass_*GRAVITY)/4.0;
 
   // Loop through each foot (4 feet)
   for (int i = 0; i < 4; i++)
@@ -299,7 +301,7 @@ void KalmanFilterEstimator::reset(const double& dt)
   p_ = high_suspect_number_ * p_;
   q_.setIdentity();
   q_.block(0, 0, 3, 3) = (dt / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
-  q_.block(3, 3, 3, 3) = (dt * 9.81 / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
+  q_.block(3, 3, 3, 3) = (dt * GRAVITY / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
   q_.block(6, 6, 12, 12) = dt * Eigen::Matrix<double, 12, 12>::Identity();
   r_.setIdentity();
   I_.setIdentity();
