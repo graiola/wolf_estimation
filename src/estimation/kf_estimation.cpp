@@ -10,11 +10,14 @@ using namespace wolf_estimation;
 
 #define GRAVITY 9.81
 
-KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt)
+KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt)
   :KalmanFilterEstimator(dt)
   ,visualize_(false)
   ,tf_prefix_("")
 {
+
+  ros::NodeHandle nh = ros::NodeHandle(robot_name);
+
   // Load params
   nh.param<bool>("visualize",        visualize_,     false);
   nh.param<bool>("compensate_g",     compensate_g_,  false);
@@ -307,11 +310,11 @@ void KalmanFilterEstimator::reset(const double& dt)
   I_.setIdentity();
 }
 
-KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt)
+KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const std::string& robot_name, const double& dt)
 {
   reset();
 
-  estimator_ = std::make_shared<KalmanFilterEstimatorRos>(node_handle,dt);
+  estimator_ = std::make_shared<KalmanFilterEstimatorRos>(robot_name,dt);
 }
 
 void KalmanFilterEstimatorInterface::reset()

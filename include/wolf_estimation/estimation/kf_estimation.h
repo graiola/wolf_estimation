@@ -192,7 +192,7 @@ public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
 
-  KalmanFilterEstimatorRos(const ros::NodeHandle& nh, const double& dt);
+  KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt);
   ~KalmanFilterEstimatorRos(){};
   void update(RobotState& state);
 
@@ -215,7 +215,7 @@ public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorInterface> Ptr;
 
-  KalmanFilterEstimatorInterface(const ros::NodeHandle& node_handle, const double& dt);
+  KalmanFilterEstimatorInterface(const std::string& robot_name, const double& dt);
 
   virtual ~KalmanFilterEstimatorInterface() {}
 

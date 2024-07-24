@@ -12,7 +12,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorPinocchio> Ptr;
 
-    KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt);
+    KalmanFilterEstimatorPinocchio(const std::string& robot_name, const double& dt);
 
     virtual ~KalmanFilterEstimatorPinocchio() {}
 

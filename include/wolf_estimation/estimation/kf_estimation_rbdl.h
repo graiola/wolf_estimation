@@ -18,7 +18,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorRbdl> Ptr;
 
-    KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt);
+    KalmanFilterEstimatorRbdl(const std::string& robot_name, const double& dt);
 
     virtual ~KalmanFilterEstimatorRbdl() {}
 

@@ -2,11 +2,11 @@
 
 using namespace wolf_estimation;
 
-KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const ros::NodeHandle& node_handle, const double& dt)
-  :KalmanFilterEstimatorInterface(node_handle,dt)
+KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const std::string& robot_name, const double& dt)
+  :KalmanFilterEstimatorInterface(robot_name,dt)
 {
 
-  parser_.parseSRDF(node_handle.getNamespace());
+  parser_.parseSRDF(robot_name);
 
   // create the ModelInterface from XBot
   std::string robot_urdf, robot_srdf;

@@ -14,12 +14,14 @@ using namespace wolf_estimation;
 static std::shared_ptr<pinocchio::Model> _pin_bmodel, _pin_model;
 static std::shared_ptr<pinocchio::Data> _pin_bdata, _pin_data;
 
-KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const ros::NodeHandle& node_handle, const double& dt)
-  :KalmanFilterEstimatorInterface(node_handle,dt)
+KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const std::string& robot_name, const double& dt)
+  :KalmanFilterEstimatorInterface(robot_name,dt)
 {
+
+  ros::NodeHandle nh = ros::NodeHandle(robot_name);
   // Get the URDF on param server, then build model and data
   std::string urdf_string;
-  node_handle.getParam("gazebo_robot_description", urdf_string);
+  nh.getParam("gazebo_robot_description", urdf_string);
   if (urdf_string.empty())
     throw std::runtime_error("Can't find urdf_string");
 
