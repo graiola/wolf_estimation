@@ -30,10 +30,8 @@ find_package(catkin REQUIRED COMPONENTS
     wolf_controller_utils
     pcl_conversions
     pcl_ros)
-# ADVR Packages
-find_package(OpenSoT QUIET)
-find_package(XBotInterface QUIET)
-find_package(ModelInterfaceRBDL QUIET)
+# WolF WBID
+find_package(wolf_wbid QUIET)
 # Pinocchio
 find_package(pinocchio QUIET)
 # RT_GUI
@@ -47,12 +45,12 @@ endif()
 # Create list
 list(APPEND EXPORT_LIBS "kf_estimation" "visual_odom" "visual_odom_ros" "lidar_odom")
 
-if (${OpenSoT_FOUND} AND ${XBotInterface_FOUND} AND ${ModelInterfaceRBDL_FOUND})
+if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
     set(COMPILE_ROBOT_ODOM true)
     set(COMPILE_KF_ESTIMATION_QP true)
 else()
-    message(STATUS "OpenSoT not found.")
+    message(STATUS "wolf_wbid not found.")
 endif()
 
 if (${pinocchio_FOUND})
@@ -66,9 +64,7 @@ include_directories(
   include
   ${pinocchio_INCLUDE_DIRS}
   ${catkin_INCLUDE_DIRS}
-  ${OpenSoT_INCLUDE_DIRS}
-  ${XBotInterface_INCLUDE_DIRS}
-  ${ModelInterfaceRBDL_INCLUDE_DIRS}
+  ${wolf_wbid_INCLUDE_DIRS}
   ${rt_logger_INCLUDE_DIRS})
 
 link_directories(
@@ -101,10 +97,10 @@ target_link_libraries(kf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
 if (${COMPILE_ROBOT_ODOM})
 
     add_library(qp_estimation src/estimation/qp_estimation.cpp)
-    target_link_libraries(qp_estimation ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+    target_link_libraries(qp_estimation ${wolf_wbid_LIBRARIES})
 
     add_library(robot_odom src/robot_odom/robot_odom.cpp)
-    target_link_libraries(robot_odom ${OpenSoT_LIBRARIES} ${XBotInterface_LIBRARIES} ${ModelInterfaceRBDL_LIBRARIES})
+    target_link_libraries(robot_odom ${wolf_wbid_LIBRARIES})
 
     add_library(robot_odom_ros src/robot_odom/robot_odom_ros.cpp)
     target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
