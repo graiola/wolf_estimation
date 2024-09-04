@@ -3,6 +3,8 @@
 
 #include "wolf_estimation/estimation/kf_estimation.h"
 
+#include <wolf_controller_utils/srdf_parser.h>
+
 namespace wolf_estimation {
 
 class KalmanFilterEstimatorPinocchio : public KalmanFilterEstimatorInterface
@@ -22,6 +24,7 @@ private:
     virtual void updateKinematics();
 
     std::shared_ptr<urdf::ModelInterface> urdf_ = nullptr;
+    wolf_controller_utils::SRDFParser::Ptr parser_;
 
     Eigen::VectorXd q_;
     Eigen::VectorXd v_;

@@ -32,7 +32,9 @@
 #include <tf2_eigen/tf2_eigen.h>
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#ifdef DDYNAMIC_RECONFIGURE_ON
 #include <ddynamic_reconfigure/ddynamic_reconfigure.h>
+#endif
 
 // WoLF msgs
 #include <wolf_msgs/ContactForces.h>
@@ -88,7 +90,9 @@ private:
   ros::Time t_;
   ros::Time t_prev_;
 
+#ifdef DDYNAMIC_RECONFIGURE_ON
   std::shared_ptr<ddynamic_reconfigure::DDynamicReconfigure> ddr_server_;
+#endif
 
   Eigen::Vector3d contact_force_;
 

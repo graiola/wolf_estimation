@@ -1,15 +1,14 @@
 ﻿#ifndef KF_ESTIMATION_H
 #define KF_ESTIMATION_H
 
-#include <ros/ros.h>
-#include <realtime_tools/realtime_publisher.h>
-#include <realtime_tools/realtime_buffer.h>
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <tf2_ros/transform_broadcaster.h>
-#include <urdf_parser/urdf_parser.h>
+
 #include <Eigen/Core>
 #include <Eigen/Geometry>
+
+#include <realtime_tools/realtime_publisher.h>
+#include <realtime_tools/realtime_buffer.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <urdf_parser/urdf_parser.h>
 
 namespace wolf_estimation {
 
@@ -121,9 +120,15 @@ struct LegJoints
   LegJoint joints_[3];
 };
 
+// Forward class declaration
+class KalmanFilterEstimatorInterface;
+
 class KalmanFilterEstimator
 {
 public:
+
+  friend class KalmanFilterEstimatorInterface;
+
   typedef std::shared_ptr<KalmanFilterEstimator> Ptr;
 
   KalmanFilterEstimator(const double& dt);
@@ -186,28 +191,6 @@ private:
 
 };
 
-class KalmanFilterEstimatorRos : public KalmanFilterEstimator
-{
-public:
-
-  typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
-
-  KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt);
-  ~KalmanFilterEstimatorRos(){};
-  void update(RobotState& state);
-
-private:
-  std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Odometry>> odom_pub_;
-  std::shared_ptr<realtime_tools::RealtimePublisher<nav_msgs::Path>> path_pub_;
-
-  ros::Time last_publish_;
-  Eigen::Vector3d last_position_;
-  tf2_ros::TransformBroadcaster tf_br_;
-
-  bool visualize_;
-  std::string tf_prefix_;
-};
-
 class KalmanFilterEstimatorInterface
 {
 
@@ -249,6 +232,26 @@ public:
 
   const Eigen::Vector3d& getAngularVelocity();
 
+  Mat6<double> getCovariance();
+
+  void setCompensateG(const bool& on);
+
+  void setRelativeKin(const bool& on);
+
+  void setForceScaling(const bool& on);
+
+  void setImuProcessNoisePosition(const double& value);
+
+  void setImuProcessNoiseVelocity(const double& value);
+
+  void setFootProcessNoisePosition(const double& value);
+
+  void setFootSensorNoisePosition(const double& value);
+
+  void setFootSensorNoiseVelocity(const double& value);
+
+  void setFootHeightSensorNoise(const double& value);
+
 protected:
 
   virtual void updateBodyKinematics() = 0;
@@ -263,7 +266,7 @@ protected:
 
   double initial_yaw_;
 
-  KalmanFilterEstimatorRos::Ptr estimator_ = nullptr;
+  KalmanFilterEstimator::Ptr estimator_ = nullptr;
 
   LegJoints leg_joints_[4];
 

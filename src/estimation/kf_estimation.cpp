@@ -3,144 +3,9 @@
 #include <wolf_controller_utils/geometry.h>
 #include <wolf_controller_utils/tools.h>
 
-#define WORLD_FRAME "world"
-#define TARGET_FRAME "kf_estimated_pose"
-
 using namespace wolf_estimation;
 
 #define GRAVITY 9.81
-
-KalmanFilterEstimatorRos::KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt)
-  :KalmanFilterEstimator(dt)
-  ,visualize_(false)
-  ,tf_prefix_("")
-{
-
-  ros::NodeHandle nh = ros::NodeHandle(robot_name);
-
-  // Load params
-  nh.param<bool>("visualize",        visualize_,     false);
-  nh.param<bool>("compensate_g",     compensate_g_,  false);
-  nh.param<bool>("relative_kin",     relative_kin_,  true);
-  nh.param<bool>("force_scaling",    force_scaling_, false);
-  nh.param<std::string>("tf_prefix", tf_prefix_,    "");
-  nh.param<double>("imu_process_noise_position",  imu_process_noise_position_,  0.02);
-  nh.param<double>("imu_process_noise_velocity",  imu_process_noise_velocity_,  0.02);
-  nh.param<double>("foot_process_noise_position", foot_process_noise_position_, 0.002);
-  nh.param<double>("foot_sensor_noise_position",  foot_sensor_noise_position_,  0.005);
-  nh.param<double>("foot_sensor_noise_velocity",  foot_sensor_noise_velocity_,  0.1);
-  nh.param<double>("foot_height_sensor_noise",    foot_height_sensor_noise_,    0.001);
-
-  wolf_controller_utils::fixTFprefix(tf_prefix_);
-
-  if(visualize_)
-  {
-    odom_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Odometry>>(nh, "kf_odom", 100);
-    path_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::Path>>(nh, "kf_path", 100);
-  }
-}
-
-void KalmanFilterEstimatorRos::update(RobotState& state)
-{
-  KalmanFilterEstimator::update(state);
-
-  if(visualize_)
-  {
-    ros::Time time = ros::Time::now();
-    if (time < ros::Time(0.01))  // When simulate time reset
-      last_publish_ = time;
-    if (time - last_publish_ > ros::Duration(0.01))  // 100Hz
-    {
-      last_publish_ = time;
-      if (odom_pub_->trylock())
-      {
-        odom_pub_->msg_.header.stamp = time;
-        odom_pub_->msg_.header.frame_id = tf_prefix_ + WORLD_FRAME;
-        odom_pub_->msg_.child_frame_id  = tf_prefix_ + TARGET_FRAME;
-        odom_pub_->msg_.pose.pose.orientation.x = state.quat_.x();
-        odom_pub_->msg_.pose.pose.orientation.y = state.quat_.y();
-        odom_pub_->msg_.pose.pose.orientation.z = state.quat_.z();
-        odom_pub_->msg_.pose.pose.orientation.w = state.quat_.w();
-        odom_pub_->msg_.pose.pose.position.x = state.pos_[0];
-        odom_pub_->msg_.pose.pose.position.y = state.pos_[1];
-        odom_pub_->msg_.pose.pose.position.z = state.pos_[2];
-        odom_pub_->msg_.twist.twist.angular.x = state.angular_vel_[0];
-        odom_pub_->msg_.twist.twist.angular.y = state.angular_vel_[1];
-        odom_pub_->msg_.twist.twist.angular.z = state.angular_vel_[2];
-        odom_pub_->msg_.twist.twist.linear.x = state.linear_vel_[0];
-        odom_pub_->msg_.twist.twist.linear.y = state.linear_vel_[1];
-        odom_pub_->msg_.twist.twist.linear.z = state.linear_vel_[2];
-
-        auto cov = getCovariance();
-
-        // Reset
-        for(unsigned int i = 0; i < 36; ++i)
-        {
-          odom_pub_->msg_.twist.covariance[i] = 0.0;
-          odom_pub_->msg_.pose.covariance[i]  = 0.0;
-        }
-
-        // Assign covariance related to position
-        for(unsigned int i = 0; i < 3; ++i) {
-          for(unsigned int j = 0; j < 3; ++j) {
-            odom_pub_->msg_.pose.covariance[i * 6 + j] = cov(i, j);
-          }
-        }
-
-        // Assign covariance related to velocities
-        for(unsigned int i = 3; i < 6; ++i) {
-          for(unsigned int j = 3; j < 6; ++j) {
-            odom_pub_->msg_.twist.covariance[(i - 3) * 6 + (j - 3)] = cov(i, j);
-          }
-        }
-
-        odom_pub_->unlockAndPublish();
-      }
-
-      // tf
-      geometry_msgs::TransformStamped transform_stamped;
-      transform_stamped.header.stamp = time;
-      transform_stamped.header.frame_id = tf_prefix_ + WORLD_FRAME;
-      transform_stamped.child_frame_id =  tf_prefix_ + TARGET_FRAME;
-      transform_stamped.transform.translation.x = state.pos_[0];
-      transform_stamped.transform.translation.y = state.pos_[1];
-      transform_stamped.transform.translation.z = state.pos_[2];
-      transform_stamped.transform.rotation.x = state.quat_.x();
-      transform_stamped.transform.rotation.y = state.quat_.y();
-      transform_stamped.transform.rotation.z = state.quat_.z();
-      transform_stamped.transform.rotation.w = state.quat_.w();
-      tf_br_.sendTransform(transform_stamped);
-
-      // path
-      Eigen::Vector3d current_position = Eigen::Vector3d(state.pos_[0],
-          state.pos_[1],
-          state.pos_[2]);
-      if((last_position_ - current_position).norm() > 0.1)
-      {
-        last_position_ = current_position;
-        if (path_pub_->trylock()) {
-          geometry_msgs::PoseStamped legged_pose;
-          legged_pose.header.stamp = time;
-          legged_pose.header.frame_id = tf_prefix_ + WORLD_FRAME;
-          legged_pose.pose.position.x = state.pos_[0];
-          legged_pose.pose.position.y = state.pos_[1];
-          legged_pose.pose.position.z = state.pos_[2];
-
-          legged_pose.pose.orientation.x = state.quat_.x();
-          legged_pose.pose.orientation.y = state.quat_.y();
-          legged_pose.pose.orientation.z = state.quat_.z();
-          legged_pose.pose.orientation.w = state.quat_.w();
-
-          path_pub_->msg_.header.stamp = ros::Time::now();
-          path_pub_->msg_.header.frame_id = tf_prefix_ + WORLD_FRAME;
-          path_pub_->msg_.poses.push_back(legged_pose);
-
-          path_pub_->unlockAndPublish();
-        }
-      }
-    }
-  }
-}
 
 KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
   :relative_kin_(true)
@@ -148,6 +13,17 @@ KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
   ,g_(0, 0, -GRAVITY)
 {
   reset(dt);
+
+  // Initializations
+  compensate_g_                = false;
+  relative_kin_                = true;
+  force_scaling_               = false;
+  imu_process_noise_position_  = 0.02;
+  imu_process_noise_velocity_  = 0.02;
+  foot_process_noise_position_ = 0.002;
+  foot_sensor_noise_position_  = 0.005;
+  foot_sensor_noise_velocity_  = 0.1;
+  foot_height_sensor_noise_    = 0.001;
 }
 
 void KalmanFilterEstimator::update(RobotState& state)
@@ -314,7 +190,7 @@ KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const std::string
 {
   reset();
 
-  estimator_ = std::make_shared<KalmanFilterEstimatorRos>(robot_name,dt);
+  estimator_ = std::make_shared<KalmanFilterEstimator>(dt);
 }
 
 void KalmanFilterEstimatorInterface::reset()
@@ -411,6 +287,62 @@ const Eigen::Quaterniond& KalmanFilterEstimatorInterface::getOrientation()
 const Eigen::Vector3d& KalmanFilterEstimatorInterface::getAngularVelocity()
 {
   return robot_state_.angular_vel_;
+}
+
+Mat6<double> KalmanFilterEstimatorInterface::getCovariance()
+{
+  return estimator_->getCovariance();
+}
+
+void KalmanFilterEstimatorInterface::setCompensateG(const bool &on)
+{
+  estimator_->compensate_g_ = on;
+}
+
+void KalmanFilterEstimatorInterface::setRelativeKin(const bool &on)
+{
+  estimator_->relative_kin_ = on;
+}
+
+void KalmanFilterEstimatorInterface::setForceScaling(const bool &on)
+{
+  estimator_->force_scaling_ = on;
+}
+
+void KalmanFilterEstimatorInterface::setImuProcessNoisePosition(const double &value)
+{
+  if(value>=0.0)
+    estimator_->imu_process_noise_position_ = value;
+}
+
+void KalmanFilterEstimatorInterface::setImuProcessNoiseVelocity(const double &value)
+{
+  if(value>=0.0)
+    estimator_->imu_process_noise_velocity_ = value;
+}
+
+void KalmanFilterEstimatorInterface::setFootProcessNoisePosition(const double &value)
+{
+  if(value>=0.0)
+    estimator_->foot_process_noise_position_ = value;
+}
+
+void KalmanFilterEstimatorInterface::setFootSensorNoisePosition(const double &value)
+{
+  if(value>=0.0)
+    estimator_->foot_sensor_noise_position_ = value;
+}
+
+void KalmanFilterEstimatorInterface::setFootSensorNoiseVelocity(const double &value)
+{
+  if(value>=0.0)
+    estimator_->foot_sensor_noise_velocity_ = value;
+}
+
+void KalmanFilterEstimatorInterface::setFootHeightSensorNoise(const double &value)
+{
+  if(value>=0.0)
+    estimator_->foot_height_sensor_noise_ = value;
 }
 
 const Eigen::Vector3d& KalmanFilterEstimatorInterface::getPosition()

@@ -18,17 +18,16 @@ KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const std::string
   :KalmanFilterEstimatorInterface(robot_name,dt)
 {
 
-  ros::NodeHandle nh = ros::NodeHandle(robot_name);
-  // Get the URDF on param server, then build model and data
-  std::string urdf_string;
-  nh.getParam("gazebo_robot_description", urdf_string);
-  if (urdf_string.empty())
-    throw std::runtime_error("Can't find urdf_string");
+  parser_ = std::make_shared<wolf_controller_utils::SRDFParser>("gazebo_robot_description");
+  parser_->parseSRDF(robot_name);
+
+  std::string robot_urdf;
+  robot_urdf = parser_->getURDFString();
 
   _pin_bmodel = std::make_shared<pinocchio::Model>();
   _pin_model = std::make_shared<pinocchio::Model>();
 
-  urdf_ = urdf::parseURDF(urdf_string);
+  urdf_ = urdf::parseURDF(robot_urdf);
   pinocchio::urdf::buildModel(urdf_, *_pin_bmodel);
   pinocchio::urdf::buildModel(urdf_, pinocchio::JointModelFreeFlyer(), *_pin_model);
   _pin_bdata = std::make_shared<pinocchio::Data>(*_pin_bmodel);

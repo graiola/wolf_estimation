@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.0.0)
+cmake_minimum_required(VERSION 3.5)
 project(wolf_estimation)
 
 include(CheckCXXCompilerFlag)
@@ -18,32 +18,37 @@ else()
     message(FATAL_ERROR "The compiler ${CMAKE_CXX_COMPILER} has no C++11 nor C++14 support. Please use a different C++ compiler.")
 endif()
 
-# ROS
-find_package(catkin REQUIRED COMPONENTS
-    roscpp
-    wolf_msgs
-    tf2
-    tf2_ros
-    tf2_eigen
-    message_filters
-    ddynamic_reconfigure
-    wolf_controller_utils
-    pcl_conversions
-    pcl_ros)
+# Packages
+find_package(wolf_msgs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(message_filters REQUIRED)
+find_package(wolf_controller_utils REQUIRED)
+find_package(pcl_conversions REQUIRED)
+find_package(pcl_ros REQUIRED)
+find_package(realtime_tools REQUIRED)
+
 # WolF WBID
 find_package(wolf_wbid QUIET)
 # Pinocchio
 find_package(pinocchio QUIET)
 # RT_GUI
 find_package(rt_logger QUIET)
+# DDYNAMIC RECONFIGURE
+find_package(ddynamic_reconfigure QUIET)
 
 if (${rt_logger_FOUND})
     add_definitions(-DLOGGER_ON)
     message(STATUS "${Yellow}RT_LOGGER found, add logger${ColorReset}")
 endif()
 
+if (${ddynamic_reconfigure_FOUND})
+    add_definitions(-DDDYNAMIC_RECONFIGURE_ON)
+    message(STATUS "${Yellow}DDYNAMIC_RECONFIGURE found, add ddynamic_reconfigure${ColorReset}")
+endif()
+
 # Create list
-list(APPEND EXPORT_LIBS "kf_estimation" "visual_odom" "visual_odom_ros" "lidar_odom")
+list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
 
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
@@ -62,37 +67,59 @@ endif()
 
 include_directories(
   include
+  ${wolf_msgs_INCLUDE_DIRS}
+  ${tf2_INCLUDE_DIRS}
+  ${tf2_ros_INCLUDE_DIRS}
+  ${message_filters_INCLUDE_DIRS}
+  ${wolf_controller_utils_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
+  ${pcl_ros_INCLUDE_DIRS}
   ${pinocchio_INCLUDE_DIRS}
-  ${catkin_INCLUDE_DIRS}
   ${wolf_wbid_INCLUDE_DIRS}
-  ${rt_logger_INCLUDE_DIRS})
+  ${rt_logger_INCLUDE_DIRS}
+  ${ddynamic_reconfigure_INCLUDE_DIRS}
+  ${realtime_tools_INCLUDE_DIRS})
 
 link_directories(
   ${pinocchio_LIBRARY_DIRS}
 )
 
-catkin_package(
-  LIBRARIES ${EXPORT_LIBS}
-  CATKIN_DEPENDS wolf_msgs
-  INCLUDE_DIRS include)
+# ROS
+find_package(catkin QUIET)
+find_package(ament_cmake QUIET)
+if(${catkin_FOUND})
+    catkin_package(INCLUDE_DIRS include LIBRARIES ${EXPORT_LIBS} CATKIN_DEPENDS wolf_msgs)
+    add_definitions(-DROS)
+    message(STATUS "Add ROS definition")
+elseif(${ament_cmake_FOUND})
+    ament_export_include_directories(include)
+    ament_export_libraries(${EXPORT_LIBS})
+    ament_package()
+    add_definitions(-DROS2)
+    message(STATUS "Add ROS2 definition")
+endif()
 
-add_library(visual_odom src/visual_odom/visual_odom.cpp)
-target_link_libraries(visual_odom ${catkin_LIBRARIES})
 
-add_library(visual_odom_ros src/visual_odom/visual_odom_ros.cpp)
-target_link_libraries(visual_odom_ros visual_odom ${catkin_LIBRARIES})
-
-add_executable(visual_odom_node src/visual_odom/visual_odom_node.cpp)
-target_link_libraries(visual_odom_node visual_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
-
-add_library(lidar_odom src/lidar_odom/lidar_odom.cpp)
-target_link_libraries(lidar_odom ${catkin_LIBRARIES})
-
-add_executable(lidar_odom_node src/lidar_odom/lidar_odom_node.cpp)
-target_link_libraries(lidar_odom_node lidar_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+#add_library(visual_odom src/visual_odom/visual_odom.cpp)
+#target_link_libraries(visual_odom ${message_filters_LIBRARIES})
+#
+#add_library(visual_odom_ros src/visual_odom/visual_odom_ros.cpp)
+#target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
+#
+#add_executable(visual_odom_node src/visual_odom/visual_odom_node.cpp)
+#target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES} ${rt_logger_LIBRARIES})
+#
+#add_library(lidar_odom src/lidar_odom/lidar_odom.cpp)
+#target_link_libraries(lidar_odom ${pcl_ros_LIBRARIES} ${pcl_conversions_LIBRARIES})
+#
+#add_executable(lidar_odom_node src/lidar_odom/lidar_odom_node.cpp)
+#target_link_libraries(lidar_odom_node lidar_odom ${pcl_ros_LIBRARIES} ${pcl_conversions_LIBRARIES} ${rt_logger_LIBRARIES})
 
 add_library(kf_estimation src/estimation/kf_estimation.cpp)
-target_link_libraries(kf_estimation ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+target_link_libraries(kf_estimation ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
+
+add_library(kf_estimation_ros src/estimation/kf_estimation_ros.cpp)
+target_link_libraries(kf_estimation ${realtime_tools_LIBRARIES} ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
 if (${COMPILE_ROBOT_ODOM})
 
@@ -103,18 +130,18 @@ if (${COMPILE_ROBOT_ODOM})
     target_link_libraries(robot_odom ${wolf_wbid_LIBRARIES})
 
     add_library(robot_odom_ros src/robot_odom/robot_odom_ros.cpp)
-    target_link_libraries(robot_odom_ros robot_odom ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+    target_link_libraries(robot_odom_ros robot_odom ${ddynamic_reconfigure_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
     add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
-    target_link_libraries(robot_odom_node robot_odom_ros ${catkin_LIBRARIES} ${rt_logger_LIBRARIES})
+    target_link_libraries(robot_odom_node robot_odom_ros ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
     add_library(kf_estimation_rbdl src/estimation/kf_estimation_rbdl.cpp)
-    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${catkin_LIBRARIES})
+    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES})
 
     install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node kf_estimation_rbdl
-            ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
             
 endif()
 
@@ -125,31 +152,32 @@ if (${COMPILE_KF_ESTIMATION_PINOCCHIO})
     target_compile_definitions(kf_estimation_pinocchio PRIVATE ${PINOCCHIO_CFLAGS_OTHER})
 
     install(TARGETS kf_estimation_pinocchio
-            ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-            RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+        RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
 
 endif()
 
-install(DIRECTORY include/${PROJECT_NAME}/
-        DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
+install(DIRECTORY include/${PROJECT_NAME}
+        DESTINATION ${CMAKE_INSTALL_PREFIX}/include)
 
-install(DIRECTORY launch/
-        DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/launch
-        PATTERN ".svn" EXCLUDE)
-
-install(DIRECTORY plotjuggler/
-        DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
-        PATTERN ".svn" EXCLUDE)
+#install(DIRECTORY launch/
+#        DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/launch
+#        PATTERN ".svn" EXCLUDE)
+#
+#install(DIRECTORY plotjuggler/
+#        DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/plotjuggler
+#        PATTERN ".svn" EXCLUDE)
 
 install(TARGETS
     kf_estimation
-    visual_odom
-    visual_odom_ros
-    visual_odom_node
-    lidar_odom
-    lidar_odom_node
-  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
+    kf_estimation_ros
+    #visual_odom
+    #visual_odom_ros
+    #visual_odom_node
+    #lidar_odom
+    #lidar_odom_node
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+    LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
+    RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin
 )

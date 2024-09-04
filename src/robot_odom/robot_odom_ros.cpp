@@ -129,11 +129,13 @@ RobotOdomEstimatorRos::RobotOdomEstimatorRos(ros::NodeHandle& nh)
 #endif
 
   // DDynamic reconfigure
+#ifdef DDYNAMIC_RECONFIGURE_ON
   ddr_server_.reset(new ddynamic_reconfigure::DDynamicReconfigure(nh));
   ddr_server_->registerVariable<double>("set_imu_task_lambda",getImuTaskLambda(),boost::bind(&RobotOdomEstimator::setImuTaskLambda,this,_1),"set_imu_task_lambda",0.0,1000.0);
   ddr_server_->registerVariable<double>("set_base_height_task_lambda",getBaseHeightTaskLambda(),boost::bind(&RobotOdomEstimator::setBaseHeightTaskLambda,this,_1),"set_base_height_task_lambda",0.0,1000.0);
   ddr_server_->registerVariable<double>("set_postural_task_lambda",getPosturalTaskLambda(),boost::bind(&RobotOdomEstimator::setPosturalTaskLambda,this,_1),"set_postural_task_lambda",0.0,1000.0);
   ddr_server_->publishServicesTopics();
+#endif
 
   t_ = t_prev_ = ros::Time::now();
 
