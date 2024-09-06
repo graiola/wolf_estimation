@@ -29,7 +29,7 @@ private:
   std::shared_ptr<realtime_tools::RealtimePublisher<path_msg_t>> path_pub_;
 
   Eigen::Vector3d last_position_;
-  tf2_ros::TransformBroadcaster tf_br_;
+  std::shared_ptr<tf2_ros::TransformBroadcaster> tf_br_;
 
   bool visualize_;
   std::string tf_prefix_;

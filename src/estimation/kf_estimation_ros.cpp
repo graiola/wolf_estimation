@@ -34,6 +34,8 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_
 
   _nh = ros::NodeHandle(robot_name);
 
+  tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>();
+
   // Load params
   _nh.param<bool>("visualize",        visualize_,    false);
   _nh.param<std::string>("model",     model_,        "rbdl");
@@ -152,7 +154,7 @@ void KalmanFilterEstimatorRosImpl::update(RobotState& state)
       transform_stamped.transform.rotation.y = state.quat_.y();
       transform_stamped.transform.rotation.z = state.quat_.z();
       transform_stamped.transform.rotation.w = state.quat_.w();
-      tf_br_.sendTransform(transform_stamped);
+      tf_br_->sendTransform(transform_stamped);
 
       // path
       Eigen::Vector3d current_position = Eigen::Vector3d(state.pos_[0],
@@ -194,9 +196,12 @@ typedef KalmanFilterEstimatorRos<nav_msgs::msg::Odometry, nav_msgs::msg::Path> K
 
 template <>
 KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt)
-  : visualize_(false), tf_prefix_("")
+  :visualize_(false)
+  ,tf_prefix_("")
 {
   _nh = std::make_shared<rclcpp::Node>(robot_name);
+
+  tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(_nh);
 
   // Declare parameters with default values
   _nh->declare_parameter("visualize", false);
@@ -258,8 +263,11 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_
   // Publishers for visualization
   if(visualize_)
   {
-    odom_pub_ = _nh->create_publisher<nav_msgs::msg::Odometry>("kf_odom", 100);
-    path_pub_ = _nh->create_publisher<nav_msgs::msg::Path>("kf_path", 100);
+    auto odom_pub = _nh->create_publisher<nav_msgs::msg::Odometry>("kf_odom", 100);
+    auto path_pub = _nh->create_publisher<nav_msgs::msg::Path>("kf_path", 100);
+
+    odom_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::msg::Odometry>>(odom_pub);
+    path_pub_ = std::make_shared<realtime_tools::RealtimePublisher<nav_msgs::msg::Path>>(path_pub);
   }
 }
 
@@ -334,7 +342,7 @@ void KalmanFilterEstimatorRosImpl::update(RobotState& state)
       transform_stamped.transform.rotation.y = state.quat_.y();
       transform_stamped.transform.rotation.z = state.quat_.z();
       transform_stamped.transform.rotation.w = state.quat_.w();
-      tf_br_.sendTransform(transform_stamped);
+      tf_br_->sendTransform(transform_stamped);
 
       // Publish path
       Eigen::Vector3d current_position(state.pos_[0], state.pos_[1], state.pos_[2]);

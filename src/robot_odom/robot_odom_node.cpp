@@ -17,18 +17,10 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>
 */
 
+#ifdef ROS
+
 // ROS
 #include <ros/ros.h>
-#include <sensor_msgs/JointState.h>
-#include <sensor_msgs/Imu.h>
-#include <nav_msgs/Odometry.h>
-#include <message_filters/subscriber.h>
-#include <message_filters/time_synchronizer.h>
-#include <tf2/transform_datatypes.h>
-#include <tf2_eigen/tf2_eigen.h>
-
-// WoLF msgs
-#include <wolf_msgs/ContactForces.h>
 
 // WoLF estimation
 #include "wolf_estimation/robot_odom/robot_odom_ros.h"
@@ -44,3 +36,33 @@ int main(int argc, char **argv)
 
   return 0;
 }
+
+#elif defined(ROS2)
+
+// ROS2
+#include <rclcpp/rclcpp.hpp>
+
+// WoLF estimation
+#include "wolf_estimation/robot_odom/robot_odom_ros2.h"
+
+int main(int argc, char **argv)
+{
+  // Initialize the ROS 2 system
+  rclcpp::init(argc, argv);
+
+  // Create a node object
+  auto node = std::make_shared<rclcpp::Node>("robot_odom_node");
+
+  // Instantiate the RobotOdomEstimatorRos class
+  wolf_estimation::RobotOdomEstimatorRos estimator(node);
+
+  // Keep the node spinning to process callbacks
+  rclcpp::spin(node);
+
+  // Shutdown the ROS 2 system
+  rclcpp::shutdown();
+
+  return 0;
+}
+
+#endif
