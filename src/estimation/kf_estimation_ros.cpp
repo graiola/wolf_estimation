@@ -27,12 +27,12 @@ static ros::Time _last_publish;
 typedef KalmanFilterEstimatorRos<nav_msgs::Odometry,nav_msgs::Path> KalmanFilterEstimatorRosImpl;
 
 template <>
-KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt)
+KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& urdf, const std::string& srdf, const double& dt)
   :visualize_(false)
   ,tf_prefix_("")
 {
 
-  _nh = ros::NodeHandle(robot_name);
+  _nh = ros::NodeHandle();
 
   tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>();
 
@@ -42,9 +42,9 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_
   _nh.param<std::string>("tf_prefix", tf_prefix_,    "");
 
   if(model_ == "rbdl")
-    estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(robot_name,dt);
+    estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(urdf,srdf,dt);
   else if (model_ == "pinocchio")
-    estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(robot_name,dt);
+    estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(urdf,srdf,dt);
   else {
     ROS_ERROR("Wrong model!");
     return;
@@ -195,11 +195,11 @@ static rclcpp::Time _last_publish;
 typedef KalmanFilterEstimatorRos<nav_msgs::msg::Odometry, nav_msgs::msg::Path> KalmanFilterEstimatorRosImpl;
 
 template <>
-KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt)
+KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& urdf, const std::string& srdf, const double& dt)
   :visualize_(false)
   ,tf_prefix_("")
 {
-  _nh = std::make_shared<rclcpp::Node>(robot_name);
+  _nh = std::make_shared<rclcpp::Node>("kalman_filter_ros_node");
 
   tf_br_ = std::make_shared<tf2_ros::TransformBroadcaster>(_nh);
 
@@ -215,9 +215,9 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& robot_
 
   // Create estimator based on model type
   if(model_ == "rbdl")
-    estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(robot_name, dt);
+    estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(urdf,srdf, dt);
   else if (model_ == "pinocchio")
-    estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(robot_name, dt);
+    estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(urdf,srdf, dt);
   else {
     RCLCPP_ERROR(_nh->get_logger(), "Wrong model!");
     return;

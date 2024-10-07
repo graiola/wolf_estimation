@@ -2,22 +2,19 @@
 
 using namespace wolf_estimation;
 
-KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const std::string& robot_name, const double& dt)
-  :KalmanFilterEstimatorInterface(robot_name,dt)
+KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const std::string& urdf, const std::string& srdf, const double& dt)
+  :KalmanFilterEstimatorInterface(dt)
 {
 
-  parser_.parseSRDF(robot_name);
+  parser_.parseSRDF(urdf,srdf);
 
   // create the ModelInterface from XBot
-  std::string robot_urdf, robot_srdf;
-  robot_urdf = parser_.getURDFString();
-  robot_srdf = parser_.getSRDFString();
   XBot::ConfigOptions opt;
-  if(!opt.set_urdf(robot_urdf))
+  if(!opt.set_urdf(urdf))
   {
     throw std::runtime_error("Can not load urdf!");
   }
-  if(!opt.set_srdf(robot_srdf))
+  if(!opt.set_srdf(srdf))
   {
     throw std::runtime_error("Can not load srdf!");
   }

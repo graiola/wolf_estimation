@@ -198,7 +198,7 @@ public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorInterface> Ptr;
 
-  KalmanFilterEstimatorInterface(const std::string& robot_name, const double& dt);
+  KalmanFilterEstimatorInterface(const double& dt);
 
   virtual ~KalmanFilterEstimatorInterface() {}
 

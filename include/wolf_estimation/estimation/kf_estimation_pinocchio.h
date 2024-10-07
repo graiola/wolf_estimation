@@ -14,7 +14,7 @@ public:
 
     typedef std::shared_ptr<KalmanFilterEstimatorPinocchio> Ptr;
 
-    KalmanFilterEstimatorPinocchio(const std::string& robot_name, const double& dt);
+    KalmanFilterEstimatorPinocchio(const std::string& urdf, const std::string& srdf, const double& dt);
 
     virtual ~KalmanFilterEstimatorPinocchio() {}
 

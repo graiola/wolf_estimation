@@ -186,7 +186,7 @@ void KalmanFilterEstimator::reset(const double& dt)
   I_.setIdentity();
 }
 
-KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const std::string& robot_name, const double& dt)
+KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const double& dt)
 {
   reset();
 

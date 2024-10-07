@@ -50,7 +50,8 @@ if (${ddynamic_reconfigure_FOUND})
 endif()
 
 # Create list
-list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
+#list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
+list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros")
 
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")

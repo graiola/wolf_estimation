@@ -15,7 +15,7 @@ public:
 
   typedef std::shared_ptr<KalmanFilterEstimatorRos> Ptr;
 
-  KalmanFilterEstimatorRos(const std::string& robot_name, const double& dt);
+  KalmanFilterEstimatorRos(const std::string& urdf, const std::string& srdf, const double& dt);
   ~KalmanFilterEstimatorRos(){};
   void update(RobotState& state);
 
