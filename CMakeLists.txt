@@ -144,10 +144,15 @@ if (${COMPILE_ROBOT_ODOM})
     add_library(kf_estimation_rbdl SHARED src/estimation/kf_estimation_rbdl.cpp)
     target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES})
 
-    install(TARGETS qp_estimation robot_odom robot_odom_ros robot_odom_node kf_estimation_rbdl
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-        RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+    install(TARGETS
+            qp_estimation
+            robot_odom
+            robot_odom_ros
+            robot_odom_node
+            kf_estimation_rbdl
+            DESTINATION lib/${PROJECT_NAME}
+            LIBRARY DESTINATION lib
+    )
             
 endif()
 
@@ -157,10 +162,11 @@ if (${COMPILE_KF_ESTIMATION_PINOCCHIO})
     target_link_libraries(kf_estimation_pinocchio kf_estimation ${pinocchio_LIBRARIES} ${catkin_LIBRARIES})
     target_compile_definitions(kf_estimation_pinocchio PRIVATE ${PINOCCHIO_CFLAGS_OTHER})
 
-    install(TARGETS kf_estimation_pinocchio
-        ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-        LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-        RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin)
+    install(TARGETS
+            kf_estimation_pinocchio
+            DESTINATION lib/${PROJECT_NAME}
+            LIBRARY DESTINATION lib
+    )
 
 endif()
 
@@ -176,14 +182,11 @@ install(DIRECTORY include/${PROJECT_NAME}
 #        PATTERN ".svn" EXCLUDE)
 
 install(TARGETS
-    kf_estimation
-    kf_estimation_ros
-    visual_odom
-    visual_odom_ros
-    visual_odom_node
-    #lidar_odom
-    #lidar_odom_node
-    ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-    LIBRARY DESTINATION ${CMAKE_INSTALL_PREFIX}/lib
-    RUNTIME DESTINATION ${CMAKE_INSTALL_PREFIX}/bin
+        kf_estimation
+        kf_estimation_ros
+        visual_odom
+        visual_odom_ros
+        visual_odom_node
+        DESTINATION lib/${PROJECT_NAME}
+        LIBRARY DESTINATION lib
 )
