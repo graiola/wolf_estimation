@@ -51,7 +51,7 @@ endif()
 
 # Create list
 #list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
-list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros")
+list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros")
 
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
@@ -106,18 +106,18 @@ elseif(${ament_cmake_FOUND})
     message(STATUS "Add ROS2 definition")
 endif()
 
-#add_library(visual_odom SHARED src/visual_odom/visual_odom.cpp)
-#target_link_libraries(visual_odom ${message_filters_LIBRARIES})
-#
-#add_library(visual_odom_ros SHARED src/visual_odom/visual_odom_ros.cpp)
-#target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
-#
-#add_executable(visual_odom_node  src/visual_odom/visual_odom_node.cpp)
-#target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES} ${rt_logger_LIBRARIES})
-#
+add_library(visual_odom SHARED src/visual_odom/visual_odom.cpp)
+target_link_libraries(visual_odom ${message_filters_LIBRARIES})
+
+add_library(visual_odom_ros SHARED src/visual_odom/visual_odom_${ROS_VERSION}.cpp)
+target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${nav_msgs_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
+
+add_executable(visual_odom_node  src/visual_odom/visual_odom_node.cpp)
+target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${nav_msgs_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES} ${rt_logger_LIBRARIES})
+
 #add_library(lidar_odom SHARED src/lidar_odom/lidar_odom.cpp)
 #target_link_libraries(lidar_odom ${pcl_ros_LIBRARIES} ${pcl_conversions_LIBRARIES})
-#
+
 #add_executable(lidar_odom_node src/lidar_odom/lidar_odom_node.cpp)
 #target_link_libraries(lidar_odom_node lidar_odom ${pcl_ros_LIBRARIES} ${pcl_conversions_LIBRARIES} ${rt_logger_LIBRARIES})
 
@@ -178,9 +178,9 @@ install(DIRECTORY include/${PROJECT_NAME}
 install(TARGETS
     kf_estimation
     kf_estimation_ros
-    #visual_odom
-    #visual_odom_ros
-    #visual_odom_node
+    visual_odom
+    visual_odom_ros
+    visual_odom_node
     #lidar_odom
     #lidar_odom_node
     ARCHIVE DESTINATION ${CMAKE_INSTALL_PREFIX}/lib

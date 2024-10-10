@@ -35,6 +35,28 @@
 namespace wolf_estimation
 {
 
+inline Eigen::Vector6d weightedAverage(const Eigen::Vector6d& mean1, const Eigen::Vector6d mean2, const Eigen::Matrix6d& cov1, const Eigen::Matrix6d& cov2)
+{
+  Eigen::Vector6d out;
+  double den = (cov1.trace() + cov2.trace());
+  if (den >= 0.00001)
+    out = (cov1.trace() * mean1 + cov2.trace() * mean2) / den;
+  else
+    out = (mean1 + mean2) / 2.0;
+  return out;
+}
+
+inline Eigen::Matrix6d weightedAverage(const Eigen::Matrix6d& cov1, const Eigen::Matrix6d& cov2)
+{
+  Eigen::Matrix6d out;
+  double den = (cov1.trace() + cov2.trace());
+  if (den >= 0.00001)
+    out = std::pow(cov1.trace() / den, 2) * cov1 + std::pow(cov2.trace() / den, 2) * cov2;
+  else
+    out = (cov1 + cov2) / 4.0;
+  return out;
+}
+
 // The tracking camera provides us the following transform: odom_T_trackingcamera
 // We need to report everything wrt the robot's base (or basefootprint) i.e.: odom_T_base = odom_T_trackingcamera * trackingcamera_T_base
 class VisualEstimator

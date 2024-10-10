@@ -22,6 +22,8 @@
  * Info about the odometry for the ROS navigation stack can be found here: http://wiki.ros.org/navigation/Tutorials/RobotSetup/Odom
  */
 
+#ifdef ROS
+
 #include <ros/ros.h>
 #include <tf2/transform_datatypes.h>
 #include <tf2_ros/buffer.h>
@@ -50,3 +52,33 @@ int main(int argc, char** argv)
 
   return 0;
 }
+
+#elif defined(ROS2)
+
+// ROS2
+#include <rclcpp/rclcpp.hpp>
+
+// WoLF estimation
+#include "wolf_estimation/visual_odom/visual_odom_ros2.h"
+
+int main(int argc, char **argv)
+{
+  // Initialize the ROS 2 system
+  rclcpp::init(argc, argv);
+
+  // Create a node object
+  auto node = std::make_shared<rclcpp::Node>("visual_odom_node");
+
+  // Instantiate the RobotOdomEstimatorRos class
+  wolf_estimation::VisualEstimatorRos estimator(node);
+
+  // Keep the node spinning to process callbacks
+  rclcpp::spin(node);
+
+  // Shutdown the ROS 2 system
+  rclcpp::shutdown();
+
+  return 0;
+}
+
+#endif
