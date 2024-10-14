@@ -49,14 +49,16 @@ if (${ddynamic_reconfigure_FOUND})
     message(STATUS "${Yellow}DDYNAMIC_RECONFIGURE found, add ddynamic_reconfigure${ColorReset}")
 endif()
 
-# Create list
+# Create lists
 #list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
 list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros")
+list(APPEND CATKIN_DEPS "wolf_msgs")
 
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
     set(COMPILE_ROBOT_ODOM true)
     set(COMPILE_KF_ESTIMATION_QP true)
+    list(APPEND CATKIN_DEPS "wolf_wbid")
 else()
     message(STATUS "wolf_wbid not found.")
 endif()
@@ -93,7 +95,7 @@ link_directories(
 find_package(catkin QUIET)
 find_package(ament_cmake QUIET)
 if(${catkin_FOUND})
-    catkin_package(INCLUDE_DIRS include LIBRARIES ${EXPORT_LIBS} CATKIN_DEPENDS wolf_msgs)
+    catkin_package(INCLUDE_DIRS include LIBRARIES ${EXPORT_LIBS} CATKIN_DEPENDS ${CATKIN_DEPS})
     add_definitions(-DROS)
     set(ROS_VERSION "ros")
     message(STATUS "Add ROS definition")
