@@ -17,7 +17,6 @@
   <depend>tf2_ros</depend>
   <depend>message_filters</depend>
   <depend>wolf_controller_utils</depend>
-  <depend>wolf_wbid</depend>
   <depend>realtime_tools</depend>
   <depend>sensor_msgs</depend>
   <depend>nav_msgs</depend>
@@ -25,6 +24,7 @@
   <build_depend>pcl_conversions</build_depend>
   <build_depend>pcl_ros</build_depend>
   
+  <depend condition="$wolf_wbid_FOUND == True">wolf_wbid</depend>
   <depend condition="$rt_logger_FOUND == True">rt_logger</depend>
   <depend condition="$ddynamic_reconfigure_FOUND == True">ddynamic_reconfigure</depend>
 
