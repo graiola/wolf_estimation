@@ -9,8 +9,12 @@
 #endif
 
 #include <wolf_estimation/estimation/kf_estimation_ros.h>
+#ifdef COMPILE_KF_ESTIMATION_RBDL
 #include <wolf_estimation/estimation/kf_estimation_rbdl.h>
+#endif
+#ifdef COMPILE_KF_ESTIMATION_PINOCCHIO
 #include <wolf_estimation/estimation/kf_estimation_pinocchio.h>
+#endif
 
 #include <wolf_controller_utils/tools.h>
 
@@ -42,9 +46,19 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& urdf, 
   _nh.param<std::string>("tf_prefix", tf_prefix_,    "");
 
   if(model_ == "rbdl")
+  {
+    estimator_ = nullptr;
+    #ifdef COMPILE_KF_ESTIMATION_RBDL
     estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(urdf,srdf,dt);
+    #endif
+  }
   else if (model_ == "pinocchio")
+  {
+    estimator_ = nullptr;
+    #ifdef COMPILE_KF_ESTIMATION_PINOCCHIO
     estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(urdf,srdf,dt);
+    #endif
+  }
   else {
     ROS_ERROR("Wrong model!");
     return;
@@ -215,9 +229,19 @@ KalmanFilterEstimatorRosImpl::KalmanFilterEstimatorRos(const std::string& urdf, 
 
   // Create estimator based on model type
   if(model_ == "rbdl")
+  {
+    estimator_ = nullptr;
+    #ifdef COMPILE_KF_ESTIMATION_RBDL
     estimator_ = std::make_shared<KalmanFilterEstimatorRbdl>(urdf,srdf, dt);
+    #endif
+  }
   else if (model_ == "pinocchio")
+  {
+    estimator_ = nullptr;
+    #ifdef COMPILE_KF_ESTIMATION_PINOCCHIO
     estimator_ = std::make_shared<KalmanFilterEstimatorPinocchio>(urdf,srdf, dt);
+    #endif
+  }
   else {
     RCLCPP_ERROR(_nh->get_logger(), "Wrong model!");
     return;

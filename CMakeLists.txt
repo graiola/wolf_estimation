@@ -57,7 +57,7 @@ list(APPEND CATKIN_DEPS "wolf_msgs")
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
     set(COMPILE_ROBOT_ODOM true)
-    set(COMPILE_KF_ESTIMATION_QP true)
+    add_definitions(-DCOMPILE_KF_ESTIMATION_RBDL)
     list(APPEND CATKIN_DEPS "wolf_wbid")
 else()
     message(STATUS "wolf_wbid not found.")
@@ -65,7 +65,7 @@ endif()
 
 if (${pinocchio_FOUND})
     list(APPEND EXPORT_LIBS "kf_estimation_pinocchio")
-    set(COMPILE_KF_ESTIMATION_PINOCCHIO true)
+    add_definitions(-DCOMPILE_KF_ESTIMATION_PINOCCHIO)
 else()
     message(STATUS "Pinocchio not found.")
 endif()
@@ -144,7 +144,7 @@ if (${COMPILE_ROBOT_ODOM})
     target_link_libraries(robot_odom_node robot_odom_ros ${wolf_msgs_LIBRARIES} ${nav_msgs_LIBRARIES} ${sensor_msgs_LIBRARIES} ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${message_filters_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
     add_library(kf_estimation_rbdl SHARED src/estimation/kf_estimation_rbdl.cpp)
-    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES})
+    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES} ${wolf_wbid_LIBRARIES})
 
     install(TARGETS
             qp_estimation
