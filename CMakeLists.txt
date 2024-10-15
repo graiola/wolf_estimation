@@ -56,7 +56,6 @@ list(APPEND CATKIN_DEPS "wolf_msgs")
 
 if (${wolf_wbid_FOUND})
     list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
-    set(COMPILE_ROBOT_ODOM true)
     add_definitions(-DCOMPILE_KF_ESTIMATION_RBDL)
     list(APPEND CATKIN_DEPS "wolf_wbid")
 else()
@@ -129,7 +128,7 @@ target_link_libraries(kf_estimation ${wolf_controller_utils_LIBRARIES} ${rt_logg
 add_library(kf_estimation_ros SHARED src/estimation/kf_estimation_ros.cpp)
 target_link_libraries(kf_estimation ${realtime_tools_LIBRARIES} ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
-if (${COMPILE_ROBOT_ODOM})
+if (${wolf_wbid_FOUND})
 
     add_library(qp_estimation SHARED src/estimation/qp_estimation.cpp)
     target_link_libraries(qp_estimation ${wolf_wbid_LIBRARIES})
@@ -158,7 +157,7 @@ if (${COMPILE_ROBOT_ODOM})
             
 endif()
 
-if (${COMPILE_KF_ESTIMATION_PINOCCHIO})
+if (${pinocchio_FOUND})
 
     add_library(kf_estimation_pinocchio src/estimation/kf_estimation_pinocchio.cpp)
     target_link_libraries(kf_estimation_pinocchio kf_estimation ${pinocchio_LIBRARIES} ${catkin_LIBRARIES})
