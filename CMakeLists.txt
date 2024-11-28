@@ -29,9 +29,8 @@ find_package(pcl_ros REQUIRED)
 find_package(realtime_tools REQUIRED)
 find_package(sensor_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
+find_package(wolf_wbid REQUIRED)
 
-# WolF WBID
-find_package(wolf_wbid QUIET)
 # Pinocchio
 find_package(pinocchio QUIET)
 # RT_GUI
