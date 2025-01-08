@@ -21,6 +21,7 @@ endif()
 # Packages
 find_package(wolf_msgs REQUIRED)
 find_package(tf2 REQUIRED)
+find_package(tf2_eigen REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(message_filters REQUIRED)
 find_package(wolf_controller_utils REQUIRED)
@@ -72,6 +73,7 @@ include_directories(
   include
   ${wolf_msgs_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
+  ${tf2_eigen_INCLUDE_DIRS}
   ${tf2_ros_INCLUDE_DIRS}
   ${message_filters_INCLUDE_DIRS}
   ${wolf_controller_utils_INCLUDE_DIRS}
@@ -110,7 +112,7 @@ add_library(visual_odom SHARED src/visual_odom/visual_odom.cpp)
 target_link_libraries(visual_odom ${message_filters_LIBRARIES})
 
 add_library(visual_odom_ros SHARED src/visual_odom/visual_odom_${ROS_VERSION}.cpp)
-target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${nav_msgs_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
+target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${tf2_eigen_LIBRARIES} ${nav_msgs_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
 
 add_executable(visual_odom_node  src/visual_odom/visual_odom_node.cpp)
 target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${nav_msgs_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES} ${rt_logger_LIBRARIES})

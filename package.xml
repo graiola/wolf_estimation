@@ -14,6 +14,7 @@
 
   <depend>wolf_msgs</depend>
   <depend>tf2</depend>
+  <depend>tf2_eigen</depend>
   <depend>tf2_ros</depend>
   <depend>message_filters</depend>
   <depend>wolf_controller_utils</depend>
