@@ -36,14 +36,14 @@ KalmanFilterEstimatorPinocchio::KalmanFilterEstimatorPinocchio(const std::string
   robot_state_.mass_ = _pin_data->mass[0];
 
   auto joint_names = _pin_model->names;
-  for(unsigned int i=0;i<joint_names.size();i++)
-    ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Model loading joint["<<i<<"]: "<<joint_names[i]);
-  ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Model joints vector size: "<<_pin_model->nq);
+  //for(unsigned int i=0;i<joint_names.size();i++)
+  //  ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Model loading joint["<<i<<"]: "<<joint_names[i]);
+  //ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Model joints vector size: "<<_pin_model->nq);
 
   auto bjoint_names = _pin_bmodel->names;
-  for(unsigned int i=0;i<bjoint_names.size();i++)
-    ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model loading joint["<<i<<"]: "<<bjoint_names[i]);
-  ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model joints vector size: "<<_pin_bmodel->nq);
+  //for(unsigned int i=0;i<bjoint_names.size();i++)
+  //  ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model loading joint["<<i<<"]: "<<bjoint_names[i]);
+  //ROS_INFO_STREAM("[KalmanFilterEstimatorPinocchio] Body model joints vector size: "<<_pin_bmodel->nq);
 
   q_.resize(_pin_model->nq);
   v_.resize(_pin_model->nv);
