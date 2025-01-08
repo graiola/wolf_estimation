@@ -69,8 +69,33 @@ else()
     message(STATUS "Pinocchio not found.")
 endif()
 
+# ROS
+find_package(catkin QUIET)
+find_package(ament_cmake QUIET)
+if(${catkin_FOUND})
+    catkin_package(INCLUDE_DIRS include LIBRARIES ${EXPORT_LIBS} CATKIN_DEPENDS ${CATKIN_DEPS})
+    add_definitions(-DROS)
+    set(ROS_VERSION "ros")
+    message(STATUS "Add ROS definition")
+    find_package(roscpp REQUIRED)
+    set(ROS_LIBS ${roscpp_LIBRARIES})
+    set(ROS_HEADERS ${roscpp_INCLUDE_DIRS})
+elseif(${ament_cmake_FOUND})
+    ament_export_include_directories(include)
+    ament_export_libraries(${EXPORT_LIBS})
+    ament_package()
+    add_definitions(-DROS2)
+    set(ROS_VERSION "ros2")
+    message(STATUS "Add ROS2 definition")
+    find_package(rclcpp REQUIRED)
+    set(ROS_LIBS ${rclcpp_LIBRARIES})
+    set(ROS_HEADERS ${rclcpp_INCLUDE_DIRS})
+endif()
+
 include_directories(
   include
+  /opt/ros/$ENV{ROS_DISTRO}/include/kdl_parser/  # FIX FOR ROS HUMBLE
+  ${ROS_HEADERS}
   ${wolf_msgs_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
   ${tf2_eigen_INCLUDE_DIRS}
@@ -91,30 +116,13 @@ link_directories(
   ${pinocchio_LIBRARY_DIRS}
 )
 
-# ROS
-find_package(catkin QUIET)
-find_package(ament_cmake QUIET)
-if(${catkin_FOUND})
-    catkin_package(INCLUDE_DIRS include LIBRARIES ${EXPORT_LIBS} CATKIN_DEPENDS ${CATKIN_DEPS})
-    add_definitions(-DROS)
-    set(ROS_VERSION "ros")
-    message(STATUS "Add ROS definition")
-elseif(${ament_cmake_FOUND})
-    ament_export_include_directories(include)
-    ament_export_libraries(${EXPORT_LIBS})
-    ament_package()
-    add_definitions(-DROS2)
-    set(ROS_VERSION "ros2")
-    message(STATUS "Add ROS2 definition")
-endif()
-
 add_library(visual_odom SHARED src/visual_odom/visual_odom.cpp)
 target_link_libraries(visual_odom ${message_filters_LIBRARIES})
 
 add_library(visual_odom_ros SHARED src/visual_odom/visual_odom_${ROS_VERSION}.cpp)
 target_link_libraries(visual_odom_ros visual_odom ${tf2_LIBRARIES} ${tf2_eigen_LIBRARIES} ${nav_msgs_LIBRARIES} ${tf2_ros_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES})
 
-add_executable(visual_odom_node  src/visual_odom/visual_odom_node.cpp)
+add_executable(visual_odom_node src/visual_odom/visual_odom_node.cpp)
 target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${nav_msgs_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${message_filters_LIBRARIES} ${rt_logger_LIBRARIES})
 
 #add_library(lidar_odom SHARED src/lidar_odom/lidar_odom.cpp)
@@ -124,10 +132,10 @@ target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${nav_ms
 #target_link_libraries(lidar_odom_node lidar_odom ${pcl_ros_LIBRARIES} ${pcl_conversions_LIBRARIES} ${rt_logger_LIBRARIES})
 
 add_library(kf_estimation SHARED src/estimation/kf_estimation.cpp)
-target_link_libraries(kf_estimation ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
+target_link_libraries(kf_estimation ${wolf_controller_utils_LIBRARIES})
 
 add_library(kf_estimation_ros SHARED src/estimation/kf_estimation_ros.cpp)
-target_link_libraries(kf_estimation ${realtime_tools_LIBRARIES} ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
+target_link_libraries(kf_estimation_ros ${ROS_LIBS} ${realtime_tools_LIBRARIES} ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
 if (${wolf_wbid_FOUND})
 
@@ -138,10 +146,10 @@ if (${wolf_wbid_FOUND})
     target_link_libraries(robot_odom ${wolf_wbid_LIBRARIES})
 
     add_library(robot_odom_ros SHARED src/robot_odom/robot_odom_${ROS_VERSION}.cpp)
-    target_link_libraries(robot_odom_ros robot_odom ${wolf_msgs_LIBRARIES} ${nav_msgs_LIBRARIES} ${sensor_msgs_LIBRARIES} ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${message_filters_LIBRARIES} ${ddynamic_reconfigure_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
+    target_link_libraries(robot_odom_ros PRIVATE robot_odom ${wolf_msgs_LIBRARIES} ${tf2_LIBRARIES})
 
-    add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
-    target_link_libraries(robot_odom_node robot_odom_ros ${wolf_msgs_LIBRARIES} ${nav_msgs_LIBRARIES} ${sensor_msgs_LIBRARIES} ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${message_filters_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
+    #add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
+    #target_link_libraries(robot_odom_node robot_odom_ros ${wolf_msgs_LIBRARIES} ${nav_msgs_LIBRARIES} ${sensor_msgs_LIBRARIES} ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${message_filters_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
     add_library(kf_estimation_rbdl SHARED src/estimation/kf_estimation_rbdl.cpp)
     target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES} ${wolf_wbid_LIBRARIES})
@@ -150,7 +158,7 @@ if (${wolf_wbid_FOUND})
             qp_estimation
             robot_odom
             robot_odom_ros
-            robot_odom_node
+            #robot_odom_node
             kf_estimation_rbdl
             DESTINATION lib/${PROJECT_NAME}
             LIBRARY DESTINATION lib
