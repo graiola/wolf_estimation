@@ -28,108 +28,103 @@ KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
 
 void KalmanFilterEstimator::update(RobotState& state)
 {
+  wolf_controller_utils::quatToRot(state.quat_, Rbod_);
 
-  // Initialization of Kalman filter parameters and state variables
-  wolf_controller_utils::quatToRot(state.quat_,Rbod_); // Convert quaternion to rotation matrix
+  // Process noise covariance matrix
+  q_.setIdentity();
+  q_.block(0, 0, 3, 3)   *= imu_process_noise_position_;
+  q_.block(3, 3, 3, 3)   *= imu_process_noise_velocity_;
+  q_.block(6, 6, 12, 12) *= foot_process_noise_position_;
+  q_.block(18, 18, 3, 3) *= 1.0; // Bias noise already scaled in reset
 
-  // Initialize process noise covariance matrix
-  q_.setIdentity(); // Set Q to identity matrix
-  q_.block(0, 0, 3, 3)   = q_.block(0, 0, 3, 3)   * imu_process_noise_position_;
-  q_.block(3, 3, 3, 3)   = q_.block(3, 3, 3, 3)   * imu_process_noise_velocity_;
-  q_.block(6, 6, 12, 12) = q_.block(6, 6, 12, 12) * foot_process_noise_position_;
+  // Measurement noise covariance
+  r_.setIdentity();
+  r_.block(0, 0, 12, 12)    *= foot_sensor_noise_position_;
+  r_.block(12, 12, 12, 12)  *= foot_sensor_noise_velocity_;
+  r_.block(24, 24, 4, 4)    *= foot_height_sensor_noise_;
 
-  // Initialize measurement noise covariance matrix
-  r_.setIdentity(); // Set R to identity matrix
-  r_.block(0, 0, 12, 12)   = r_.block(0, 0, 12, 12)   * foot_sensor_noise_position_;
-  r_.block(12, 12, 12, 12) = r_.block(12, 12, 12, 12) * foot_sensor_noise_velocity_;
-  r_.block(24, 24, 4, 4)   = r_.block(24, 24, 4, 4)   * foot_height_sensor_noise_;
-
-  // Initialize other variables
-  pzs_.setZero(); // Initialize a zero vector
+  pzs_.setZero();
   double w = 1.0;
-  double nominal_force_z = (state.mass_*GRAVITY)/4.0;
+  double nominal_force_z = (state.mass_ * GRAVITY) / 4.0;
 
-  // Loop through each foot (4 feet)
   for (int i = 0; i < 4; i++)
   {
-    // Compute indices for accessing matrices
     int i1 = 3 * i;
     int q_index = 6 + i1;
     int r_index1 = i1;
     int r_index2 = 12 + i1;
     int r_index3 = 24 + i;
 
-    if(force_scaling_)
+    if (force_scaling_)
     {
       double force_z = std::abs(state.contact_force_[i].z());
-      double argument = (force_z-2*nominal_force_z)/(nominal_force_z);
-      w = 1.0-std::exp(-0.5 * (argument*argument));
+      double argument = (force_z - 2 * nominal_force_z) / (nominal_force_z);
+      w = 1.0 - std::exp(-0.5 * (argument * argument));
     }
 
-    // Set process noise covariance based on contact state
-    q_.block(q_index,  q_index,  3, 3) = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * q_.block(q_index, q_index, 3, 3);
+    q_.block(q_index, q_index, 3, 3) *= (state.contact_state_[i] ? 1.0 : w * high_suspect_number_);
+    r_.block(r_index1, r_index1, 3, 3) *= 1.0;
+    r_.block(r_index2, r_index2, 3, 3) *= (state.contact_state_[i] ? 1.0 : w * high_suspect_number_);
+    r_(r_index3, r_index3)            *= (state.contact_state_[i] ? 1.0 : w * high_suspect_number_);
 
-    // Set measurement noise covariance based on contact state
-    r_.block(r_index1, r_index1, 3, 3) = 1. * r_.block(r_index1, r_index1, 3, 3);
-    r_.block(r_index2, r_index2, 3, 3) = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * r_.block(r_index2, r_index2, 3, 3);
-    r_(r_index3, r_index3)             = (state.contact_state_[i] ? 1. : w*high_suspect_number_) * r_(r_index3, r_index3);
-
-    // Compute relative or absolute foot position and velocity
-    if(relative_kin_)
+    if (relative_kin_)
     {
-      // Relative kinematics
-      p_rel_     = state.bfoot_pos_[i]; // b_pfoot
-      dp_rel_    = state.bfoot_vel_[i]; // b_vfoot
-      p_f_       = Rbod_ * p_rel_; // Transform relative position to body frame
-      omegaBody_ = state.angular_vel_; // Body angular velocity
-      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_); // Transform relative velocity to body frame
+      p_rel_     = state.bfoot_pos_[i];
+      dp_rel_    = state.bfoot_vel_[i];
+      p_f_       = Rbod_ * p_rel_;
+      omegaBody_ = state.angular_vel_;
+      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_);
     }
     else
     {
-      // Absolute kinematics
       p_f_  = state.foot_pos_[i];
       dp_f_ = state.foot_vel_[i];
     }
 
-    // Update position and velocity vectors
-    ps_.segment(i1, 3) = -p_f_; // Negative of foot position
-    vs_.segment(i1, 3) = -dp_f_; // Negative of foot velocity
+    ps_.segment(i1, 3) = -p_f_;
+    vs_.segment(i1, 3) = -dp_f_;
+    if (state.contact_state_[i])
+      pzs_(i) = state.foot_pos_[i].z(); // Use foot height as measurement
   }
 
-  // Compensation for gravity if required
-  if(compensate_g_)
-    state.accel_ = state.accel_ + g_; // Add gravity acceleration to measured acceleration
+  if (compensate_g_)
+    state.accel_ += g_;
 
-  // Construct measurement vector y_
+  // Measurement vector
   y_ << ps_, vs_, pzs_;
 
+  // Extract bias from state
+  Eigen::Vector3d accel_bias = x_hat_.block<3, 1>(18, 0);
+
   // Prediction step
-  x_hat_ = a_ * x_hat_ + b_ * state.accel_; // Predicted state update
-  ct_ = c_.transpose(); // Transpose of observation matrix
-  pm_ = a_ * p_ * a_.transpose() + q_; // Predicted covariance update
+  x_hat_ = a_ * x_hat_ + b_ * (state.accel_ - accel_bias);
+  ct_ = c_.transpose();
+  pm_ = a_ * p_ * a_.transpose() + q_;
 
   // Update step
-  ey_ = y_ - (c_ * x_hat_); // Compute innovation
-  s_  = c_ * pm_ * ct_ + r_; // Compute innovation covariance
-  s_ey_  = s_.lu().solve(ey_); // Compute Kalman gain
-  x_hat_ += pm_ * ct_ * s_ey_; // Update state estimate
-  s_c_ = s_.lu().solve(c_); // Compute intermediate matrix for covariance update
-  p_ = (I_ - pm_ * ct_ * s_c_) * pm_; // Update covariance matrix
+  ey_ = y_ - (c_ * x_hat_);
+  s_  = c_ * pm_ * ct_ + r_;
+  s_ey_ = s_.lu().solve(ey_);
+  x_hat_ += pm_ * ct_ * s_ey_;
+  s_c_ = s_.lu().solve(c_);
+  p_ = (I_ - pm_ * ct_ * s_c_) * pm_;
 
-  // Ensure symmetry and adjust small determinants
-  p_ = (p_ + p_.transpose()) / 2.0; // Ensure symmetry of covariance matrix
-  if (p_.block(0, 0, 2, 2).determinant() > 0.000001) // Check determinant of submatrix
+  // Enforce symmetry
+  p_ = (p_ + p_.transpose()) / 2.0;
+
+  // Optional covariance conditioning
+  if (p_.block(0, 0, 2, 2).determinant() > 0.000001)
   {
-    // Adjust covariance matrix
-    p_.block(0, 2, 2, 16).setZero();
-    p_.block(2, 0, 16, 2).setZero();
+    p_.block(0, 2, 2, 19).setZero();
+    p_.block(2, 0, 19, 2).setZero();
     p_.block(0, 0, 2, 2) /= 10.;
   }
 
-  // Update estimated position and velocity
+  // Output updated state
   state.pos_        = x_hat_.block(0, 0, 3, 1);
   state.linear_vel_ = x_hat_.block(3, 0, 3, 1);
 }
+
 
 bool KalmanFilterEstimator::computeRelativeKinematics()
 {
@@ -143,47 +138,57 @@ Mat6<double> KalmanFilterEstimator::getCovariance()
 
 void KalmanFilterEstimator::reset(const double& dt)
 {
-
   high_suspect_number_ = 100; // High variance value
 
-  x_hat_.setZero(); // w_pcom, w_vcom, w_pfoot
-  ps_.setZero();
-  vs_.setZero();
-  a_.setZero();
-  a_.block(0, 0, 3, 3) = Eigen::Matrix<double, 3, 3>::Identity();
-  a_.block(0, 3, 3, 3) = dt * Eigen::Matrix<double, 3, 3>::Identity();
-  a_.block(3, 3, 3, 3) = Eigen::Matrix<double, 3, 3>::Identity();
-  a_.block(6, 6, 12, 12) = Eigen::Matrix<double, 12, 12>::Identity();
-  b_.setZero();
-  b_.block(0, 0, 3, 3) = 0.5 * dt * dt * Eigen::Matrix<double, 3, 3>::Identity();
-  b_.block(3, 0, 3, 3) = dt * Eigen::Matrix<double, 3, 3>::Identity();
+  x_hat_.setZero(21); // Augmented state: pos(3), vel(3), foot_pos(12), accel_bias(3)
+  ps_.setZero(12);
+  vs_.setZero(12);
 
+  a_.setZero(21, 21);
+  a_.block(0, 0, 3, 3)   = Eigen::Matrix3d::Identity();
+  a_.block(0, 3, 3, 3)   = dt * Eigen::Matrix3d::Identity();
+  a_.block(3, 3, 3, 3)   = Eigen::Matrix3d::Identity();
+  a_.block(6, 6, 12, 12) = Eigen::Matrix<double, 12, 12>::Identity();
+  a_.block(18, 18, 3, 3) = Eigen::Matrix3d::Identity(); // Bias remains constant
+
+  b_.setZero(21, 3);
+  b_.block(0, 0, 3, 3) = 0.5 * dt * dt * Eigen::Matrix3d::Identity();
+  b_.block(3, 0, 3, 3) = dt * Eigen::Matrix3d::Identity();
+
+  // Observation matrix
   Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> c1(3, 6);
-  c1 << Eigen::Matrix<double, 3, 3>::Identity(), Eigen::Matrix<double, 3, 3>::Zero();
+  c1 << Eigen::Matrix3d::Identity(), Eigen::Matrix3d::Zero();
+
   Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic> c2(3, 6);
-  c2 << Eigen::Matrix<double, 3, 3>::Zero(), Eigen::Matrix<double, 3, 3>::Identity();
-  c_.setZero();
-  c_.block(0, 0, 3, 6) = c1;
-  c_.block(3, 0, 3, 6) = c1;
-  c_.block(6, 0, 3, 6) = c1;
-  c_.block(9, 0, 3, 6) = c1;
-  c_.block(0, 6, 12, 12) = - Eigen::Matrix<double, 12, 12>::Identity();
-  c_.block(12, 0, 3, 6) = c2;
-  c_.block(15, 0, 3, 6) = c2;
-  c_.block(18, 0, 3, 6) = c2;
-  c_.block(21, 0, 3, 6) = c2;
+  c2 << Eigen::Matrix3d::Zero(), Eigen::Matrix3d::Identity();
+
+  c_.setZero(28, 21); // 28 measurements, 21 state vars
+  c_.block(0, 0, 3, 6)   = c1;
+  c_.block(3, 0, 3, 6)   = c1;
+  c_.block(6, 0, 3, 6)   = c1;
+  c_.block(9, 0, 3, 6)   = c1;
+  c_.block(0, 6, 12, 12) = -Eigen::Matrix<double, 12, 12>::Identity();
+  c_.block(12, 0, 3, 6)  = c2;
+  c_.block(15, 0, 3, 6)  = c2;
+  c_.block(18, 0, 3, 6)  = c2;
+  c_.block(21, 0, 3, 6)  = c2;
+
   c_(27, 17) = 1.0;
   c_(26, 14) = 1.0;
   c_(25, 11) = 1.0;
-  c_(24, 8) = 1.0;
-  p_.setIdentity();
+  c_(24, 8)  = 1.0;
+
+  p_.setIdentity(21, 21);
   p_ = high_suspect_number_ * p_;
-  q_.setIdentity();
-  q_.block(0, 0, 3, 3) = (dt / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
-  q_.block(3, 3, 3, 3) = (dt * GRAVITY / 20.) * Eigen::Matrix<double, 3, 3>::Identity();
-  q_.block(6, 6, 12, 12) = dt * Eigen::Matrix<double, 12, 12>::Identity();
-  r_.setIdentity();
-  I_.setIdentity();
+
+  q_.setIdentity(21, 21);
+  q_.block(0, 0, 3, 3)   = imu_process_noise_position_ * Eigen::Matrix3d::Identity();
+  q_.block(3, 3, 3, 3)   = imu_process_noise_velocity_ * Eigen::Matrix3d::Identity();
+  q_.block(6, 6, 12, 12) = foot_process_noise_position_ * Eigen::Matrix<double, 12, 12>::Identity();
+  q_.block(18, 18, 3, 3) = 1e-6 * Eigen::Matrix3d::Identity(); // Small process noise for bias
+
+  r_.setIdentity(28, 28);
+  I_.setIdentity(21, 21);
 }
 
 KalmanFilterEstimatorInterface::KalmanFilterEstimatorInterface(const double& dt)

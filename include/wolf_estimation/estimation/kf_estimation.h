@@ -165,26 +165,25 @@ private:
   Vec4<double> pzs_;
 
   // state: [ x y z xd yd zd feet_pos, feet_vel]
-  Eigen::Matrix<double, 18, 1>  x_hat_;
   Eigen::Matrix<double, 12, 1>  ps_;
   Eigen::Matrix<double, 12, 1>  vs_;
-  Eigen::Matrix<double, 18, 18> a_;
-  Eigen::Matrix<double, 18, 18> q_;
-  Eigen::Matrix<double, 18, 18> p_;
   Eigen::Matrix<double, 28, 28> r_;
-  Eigen::Matrix<double, 18, 3>  b_;
-  Eigen::Matrix<double, 28, 18> c_;
-  Eigen::Matrix<double, 18, 28> ct_;
   Eigen::Matrix<double, 28, 1>  y_;
-
-  Eigen::Matrix<double, 18, 18> pm_;
   Eigen::Matrix<double, 28, 1>  ey_;
   Eigen::Matrix<double, 28, 28> s_;
-
   Eigen::Matrix<double, 28, 1>  s_ey_;
-  Eigen::Matrix<double, 28, 18> s_c_;
 
-  Eigen::Matrix<double, 18, 18> I_;
+  Eigen::Matrix<double, 21, 1>  x_hat_;  // augmented state: pos, vel, foot_pos, accel_bias
+  Eigen::Matrix<double, 21, 21> a_;      // state transition
+  Eigen::Matrix<double, 21, 21> q_;      // process noise
+  Eigen::Matrix<double, 21, 21> p_;      // state covariance
+  Eigen::Matrix<double, 21, 3>  b_;      // input matrix
+  Eigen::Matrix<double, 21, 21> pm_;     // predicted covariance
+  Eigen::Matrix<double, 21, 21> I_;      // identity matrix
+  Eigen::Matrix<double, 28, 21> c_;      // observation matrix
+  Eigen::Matrix<double, 21, 28> ct_;     // observation matrix transpose
+  Eigen::Matrix<double, 28, 21> s_c_;    // helper for update step
+
 
   double high_suspect_number_;
 
