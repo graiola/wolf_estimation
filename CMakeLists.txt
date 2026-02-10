@@ -55,7 +55,7 @@ list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visua
 list(APPEND CATKIN_DEPS "wolf_msgs")
 
 if (${wolf_wbid_FOUND})
-    list(APPEND EXPORT_LIBS "qp_estimation" "robot_odom" "robot_odom_ros" "kf_estimation_rbdl")
+    list(APPEND EXPORT_LIBS "kf_estimation_rbdl")
     add_definitions(-DCOMPILE_KF_ESTIMATION_RBDL)
     list(APPEND CATKIN_DEPS "wolf_wbid")
 else()
@@ -139,26 +139,10 @@ target_link_libraries(kf_estimation_ros ${ROS_LIBS} ${realtime_tools_LIBRARIES} 
 
 if (${wolf_wbid_FOUND})
 
-    add_library(qp_estimation SHARED src/estimation/qp_estimation.cpp)
-    target_link_libraries(qp_estimation ${wolf_wbid_LIBRARIES})
-
-    add_library(robot_odom SHARED src/robot_odom/robot_odom.cpp)
-    target_link_libraries(robot_odom ${wolf_wbid_LIBRARIES})
-
-    add_library(robot_odom_ros SHARED src/robot_odom/robot_odom_${ROS_VERSION}.cpp)
-    target_link_libraries(robot_odom_ros PRIVATE robot_odom ${wolf_msgs_LIBRARIES} ${tf2_LIBRARIES})
-
-    #add_executable(robot_odom_node src/robot_odom/robot_odom_node.cpp)
-    #target_link_libraries(robot_odom_node robot_odom_ros ${wolf_msgs_LIBRARIES} ${nav_msgs_LIBRARIES} ${sensor_msgs_LIBRARIES} ${tf2_LIBRARIES} ${tf2_ros_LIBRARIES} ${message_filters_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
-
     add_library(kf_estimation_rbdl SHARED src/estimation/kf_estimation_rbdl.cpp)
-    target_link_libraries(kf_estimation_rbdl kf_estimation robot_odom ${wolf_controller_utils_LIBRARIES} ${wolf_wbid_LIBRARIES})
+    target_link_libraries(kf_estimation_rbdl kf_estimation ${wolf_controller_utils_LIBRARIES} ${wolf_wbid_LIBRARIES})
 
     install(TARGETS
-            qp_estimation
-            robot_odom
-            robot_odom_ros
-            #robot_odom_node
             kf_estimation_rbdl
             DESTINATION lib/${PROJECT_NAME}
             LIBRARY DESTINATION lib

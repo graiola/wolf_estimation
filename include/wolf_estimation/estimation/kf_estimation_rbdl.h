@@ -6,8 +6,9 @@
 #include <wolf_controller_utils/srdf_parser.h>
 #include <wolf_controller_utils/geometry.h>
 
-#include <ModelInterfaceRBDL/ModelInterfaceRBDL.h>
-#include <XBotInterface/Utils.h>
+#include <wolf_wbid/core/quadruped_robot_rbdl.h>
+
+#include <array>
 
 namespace wolf_estimation {
 
@@ -27,8 +28,10 @@ private:
     virtual void updateBodyKinematics();
     virtual void updateKinematics();
 
-    XBot::ModelInterface::Ptr robot_;
+    wolf_wbid::QuadrupedRobot::Ptr robot_;
     wolf_controller_utils::SRDFParser parser_;
+    std::array<std::vector<std::string>, 4> leg_joint_names_;
+    std::string base_link_name_;
 
     Eigen::VectorXd q_;
     Eigen::VectorXd v_;
