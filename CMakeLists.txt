@@ -51,7 +51,7 @@ endif()
 
 # Create lists
 #list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros" "lidar_odom")
-list(APPEND EXPORT_LIBS "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros")
+list(APPEND EXPORT_LIBS "qp_estimation" "kf_estimation" "kf_estimation_ros" "visual_odom" "visual_odom_ros")
 list(APPEND CATKIN_DEPS "wolf_msgs")
 
 if (${wolf_wbid_FOUND})
@@ -134,6 +134,9 @@ target_link_libraries(visual_odom_node visual_odom_ros ${tf2_LIBRARIES} ${nav_ms
 add_library(kf_estimation SHARED src/estimation/kf_estimation.cpp)
 target_link_libraries(kf_estimation ${wolf_controller_utils_LIBRARIES})
 
+add_library(qp_estimation SHARED src/estimation/qp_estimation.cpp)
+target_link_libraries(qp_estimation ${wolf_controller_utils_LIBRARIES})
+
 add_library(kf_estimation_ros SHARED src/estimation/kf_estimation_ros.cpp)
 target_link_libraries(kf_estimation_ros ${ROS_LIBS} ${realtime_tools_LIBRARIES} ${tf2_LIBRARIES} ${wolf_controller_utils_LIBRARIES} ${rt_logger_LIBRARIES})
 
@@ -176,6 +179,7 @@ install(DIRECTORY include/${PROJECT_NAME}
 #        PATTERN ".svn" EXCLUDE)
 
 install(TARGETS
+        qp_estimation
         kf_estimation
         kf_estimation_ros
         visual_odom
