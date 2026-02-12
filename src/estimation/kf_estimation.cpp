@@ -5,8 +5,6 @@
 
 using namespace wolf_estimation;
 
-#define GRAVITY 9.81
-
 KalmanFilterEstimator::KalmanFilterEstimator(const double& dt)
   :relative_kin_(true)
   ,compensate_g_(false)
