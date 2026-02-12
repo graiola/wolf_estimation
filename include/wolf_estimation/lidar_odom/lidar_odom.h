@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) Gennaro Raiola
+ */
+
+
 #ifndef LIDAR_ODOM_H
 #define LIDAR_ODOM_H
 

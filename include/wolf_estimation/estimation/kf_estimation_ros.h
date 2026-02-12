@@ -1,3 +1,9 @@
+/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) Gennaro Raiola
+ */
+
+
 #ifndef KF_ESTIMATION_ROS_H
 #define KF_ESTIMATION_ROS_H
 

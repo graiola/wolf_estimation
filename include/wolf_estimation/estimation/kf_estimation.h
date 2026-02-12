@@ -1,6 +1,10 @@
-﻿#ifndef KF_ESTIMATION_H
-#define KF_ESTIMATION_H
+﻿/*
+ * SPDX-License-Identifier: MIT
+ * Copyright (c) Gennaro Raiola
+ */
 
+#ifndef KF_ESTIMATION_H
+#define KF_ESTIMATION_H
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
