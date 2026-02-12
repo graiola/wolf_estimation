@@ -8,6 +8,7 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
+#include <wolf_controller_utils/eigen_types.h>
 
 #include <realtime_tools/realtime_publisher.h>
 #include <realtime_tools/realtime_buffer.h>
@@ -15,81 +16,44 @@
 
 namespace wolf_estimation {
 
-// Rotation Matrix
 template <typename T>
-using RotMat = typename Eigen::Matrix<T, 3, 3>;
-
-// 2x1 Vector
+using RotMat = wolf_controller_utils::eigen::RotMat<T>;
 template <typename T>
-using Vec2 = typename Eigen::Matrix<T, 2, 1>;
-
-// 3x1 Vector
+using Vec2 = wolf_controller_utils::eigen::Vec2<T>;
 template <typename T>
-using Vec3 = typename Eigen::Matrix<T, 3, 1>;
-
-// 4x1 Vector
+using Vec3 = wolf_controller_utils::eigen::Vec3<T>;
 template <typename T>
-using Vec4 = typename Eigen::Matrix<T, 4, 1>;
-
-// 6x1 Vector
+using Vec4 = wolf_controller_utils::eigen::Vec4<T>;
 template <typename T>
-using Vec6 = Eigen::Matrix<T, 6, 1>;
-
-// 10x1 Vector
+using Vec6 = wolf_controller_utils::eigen::Vec6<T>;
 template <typename T>
-using Vec10 = Eigen::Matrix<T, 10, 1>;
-
-// 12x1 Vector
+using Vec10 = wolf_controller_utils::eigen::Vec10<T>;
 template <typename T>
-using Vec12 = Eigen::Matrix<T, 12, 1>;
-
-// 18x1 Vector
+using Vec12 = wolf_controller_utils::eigen::Vec12<T>;
 template <typename T>
-using Vec18 = Eigen::Matrix<T, 18, 1>;
-
-// 28x1 vector
+using Vec18 = wolf_controller_utils::eigen::Vec18<T>;
 template <typename T>
-using Vec28 = Eigen::Matrix<T, 28, 1>;
-
-// 3x3 Matrix
+using Vec28 = wolf_controller_utils::eigen::Vec28<T>;
 template <typename T>
-using Mat3 = typename Eigen::Matrix<T, 3, 3>;
-
-// 4x1 Vector
+using Mat3 = wolf_controller_utils::eigen::Mat3<T>;
 template <typename T>
-using Quat = typename Eigen::Matrix<T, 4, 1>;
-
-// Spatial Vector (6x1, all subspaces)
+using Quat = wolf_controller_utils::eigen::Quat<T>;
 template <typename T>
-using SVec = typename Eigen::Matrix<T, 6, 1>;
-
-// Spatial Transform (6x6)
+using SVec = wolf_controller_utils::eigen::SVec<T>;
 template <typename T>
-using SXform = typename Eigen::Matrix<T, 6, 6>;
-
-// 6x6 Matrix
+using SXform = wolf_controller_utils::eigen::SXform<T>;
 template <typename T>
-using Mat6 = typename Eigen::Matrix<T, 6, 6>;
-
-// 12x12 Matrix
+using Mat6 = wolf_controller_utils::eigen::Mat6<T>;
 template <typename T>
-using Mat12 = typename Eigen::Matrix<T, 12, 12>;
-
-// 18x18 Matrix
+using Mat12 = wolf_controller_utils::eigen::Mat12<T>;
 template <typename T>
-using Mat18 = Eigen::Matrix<T, 18, 18>;
-
-// 28x28 Matrix
+using Mat18 = wolf_controller_utils::eigen::Mat18<T>;
 template <typename T>
-using Mat28 = Eigen::Matrix<T, 28, 28>;
-
-// 3x4 Matrix
+using Mat28 = wolf_controller_utils::eigen::Mat28<T>;
 template <typename T>
-using Mat34 = Eigen::Matrix<T, 3, 4>;
-
-// 4x4 Matrix
+using Mat34 = wolf_controller_utils::eigen::Mat34<T>;
 template <typename T>
-using Mat4 = typename Eigen::Matrix<T, 4, 4>;
+using Mat4 = wolf_controller_utils::eigen::Mat4<T>;
 
 enum LegPrefix
 {
