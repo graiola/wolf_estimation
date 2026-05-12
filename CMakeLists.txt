@@ -22,7 +22,9 @@ endif()
 find_package(wolf_msgs REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_eigen REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(type_description_interfaces QUIET)
 find_package(message_filters REQUIRED)
 find_package(wolf_controller_utils REQUIRED)
 find_package(pcl_conversions REQUIRED)
@@ -83,6 +85,9 @@ if(${catkin_FOUND})
 elseif(${ament_cmake_FOUND})
     ament_export_include_directories(include)
     ament_export_libraries(${EXPORT_LIBS})
+    if(type_description_interfaces_FOUND)
+      ament_export_dependencies(type_description_interfaces)
+    endif()
     ament_package()
     add_definitions(-DROS2)
     set(ROS_VERSION "ros2")
@@ -99,7 +104,9 @@ include_directories(
   ${wolf_msgs_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
   ${tf2_eigen_INCLUDE_DIRS}
+  ${tf2_geometry_msgs_INCLUDE_DIRS}
   ${tf2_ros_INCLUDE_DIRS}
+  ${type_description_interfaces_INCLUDE_DIRS}
   ${message_filters_INCLUDE_DIRS}
   ${wolf_controller_utils_INCLUDE_DIRS}
   ${pcl_conversions_INCLUDE_DIRS}

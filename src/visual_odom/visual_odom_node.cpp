@@ -15,8 +15,22 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_ros/transform_broadcaster.h>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
-#include <tf2_eigen/tf2_eigen.h>
+#if __has_include(<tf2_geometry_msgs/tf2_geometry_msgs/tf2_geometry_msgs.hpp>)
+  #include <tf2_geometry_msgs/tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#elif __has_include(<tf2_geometry_msgs/tf2_geometry_msgs.hpp>)
+  #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+#else
+  #include <tf2_geometry_msgs/tf2_geometry_msgs.h>
+#endif
+#if __has_include(<tf2_eigen/tf2_eigen/tf2_eigen.hpp>)
+  #include <tf2_eigen/tf2_eigen/tf2_eigen.hpp>
+#elif __has_include(<tf2_eigen/tf2_eigen/tf2_eigen.h>)
+  #include <tf2_eigen/tf2_eigen/tf2_eigen.h>
+#elif __has_include(<tf2_eigen/tf2_eigen.hpp>)
+  #include <tf2_eigen/tf2_eigen.hpp>
+#else
+  #include <tf2_eigen/tf2_eigen.h>
+#endif
 #include <nav_msgs/Odometry.h>
 
 #include "wolf_estimation/visual_odom/visual_odom_ros.h"
