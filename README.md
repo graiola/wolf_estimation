@@ -10,6 +10,9 @@ transport: the controller owns measured inputs and publishes its telemetry.
 | `kf_estimation_rbdl` | `KalmanFilterEstimatorRbdl`, kinematics from the same RBDL model used by the controller |
 | `qp_estimation` | `QPEstimatorInterface`, contact-based base height and velocity estimates |
 
+The following source-build commands are for maintainers inside a prepared
+builder/development container:
+
 ```bash
 colcon build --packages-up-to wolf_estimation
 source install/setup.bash
@@ -35,7 +38,9 @@ contained unbounded TF waits, and the standalone Kalman wrapper had no input or
 initialization forwarding. Retiring these paths removes nonfunctional APIs and
 their dependency surface without replacing the active controller estimator.
 
-See [wolf-setup](https://github.com/graiola/wolf-setup) for installation and the
-`wolf_controller` native lifecycle and model-backed runtime tests for the
-coordinated controller path. External odometry is consumed by that controller's
+See [wolf-setup](https://github.com/graiola/wolf-setup) for the compiled Docker
+image containing the coordinated controller, planner and descriptions. Its
+entrypoint loads installed packages without a host WoLF installation or runtime
+workspace build. See `wolf_controller`'s native lifecycle and model-backed tests
+for the coordinated controller path. External odometry is consumed by that controller's
 existing state-estimation interface; no removed adapter is required.
