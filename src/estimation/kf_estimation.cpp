@@ -1,3 +1,4 @@
+#include <cassert>
 #include "wolf_estimation/estimation/kf_estimation.h"
 
 #include <wolf_controller_utils/geometry.h>
@@ -200,7 +201,7 @@ void KalmanFilterEstimatorInterface::reset()
   robot_state_.linear_vel_.setZero();
   robot_state_.angular_vel_.setZero();
   robot_state_.accel_.setZero();
-  robot_state_.quat_.normalize();
+  robot_state_.quat_.setIdentity();
 
   for (int j = 0; j < 4; ++j)
   {

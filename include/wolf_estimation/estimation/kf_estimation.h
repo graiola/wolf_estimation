@@ -1,4 +1,4 @@
-﻿/*
+/*
  * SPDX-License-Identifier: MIT
  * Copyright (c) Gennaro Raiola
  */
@@ -10,9 +10,9 @@
 #include <Eigen/Geometry>
 #include <wolf_controller_utils/eigen_types.h>
 
-#include <realtime_tools/realtime_publisher.h>
-#include <realtime_tools/realtime_buffer.h>
-#include <urdf_parser/urdf_parser.h>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace wolf_estimation {
 
