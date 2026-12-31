@@ -79,9 +79,9 @@ void KalmanFilterEstimator::update(RobotState& state)
       // Relative kinematics
       p_rel_     = state.bfoot_pos_[i]; // b_pfoot
       dp_rel_    = state.bfoot_vel_[i]; // b_vfoot
-      p_f_       = Rbod_ * p_rel_; // Transform relative position to body frame
+      p_f_       = Rbod_ * p_rel_; // Rotate base-relative displacement into world axes
       omegaBody_ = state.angular_vel_; // Body angular velocity
-      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_); // Transform relative velocity to body frame
+      dp_f_      = Rbod_ * (omegaBody_.cross(p_rel_) + dp_rel_); // Rotate velocity including the base angular-velocity term into world axes
     }
     else
     {
@@ -110,7 +110,7 @@ void KalmanFilterEstimator::update(RobotState& state)
   // Update step
   ey_ = y_ - (c_ * x_hat_); // Compute innovation
   s_  = c_ * pm_ * ct_ + r_; // Compute innovation covariance
-  s_ey_  = s_.lu().solve(ey_); // Compute Kalman gain
+  s_ey_  = s_.lu().solve(ey_); // Solve the innovation system; the gain is applied in the next line
   x_hat_ += pm_ * ct_ * s_ey_; // Update state estimate
   s_c_ = s_.lu().solve(c_); // Compute intermediate matrix for covariance update
   p_ = (I_ - pm_ * ct_ * s_c_) * pm_; // Update covariance matrix
