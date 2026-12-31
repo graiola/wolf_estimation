@@ -132,7 +132,7 @@ private:
   Mat3<double> Rbod_;
   Vec4<double> pzs_;
 
-  // state: [ x y z xd yd zd feet_pos, feet_vel]
+  // 18-state vector: world base position, world base linear velocity, and four world foot positions (LF, LH, RF, RH).
   Eigen::Matrix<double, 18, 1>  x_hat_;
   Eigen::Matrix<double, 12, 1>  ps_;
   Eigen::Matrix<double, 12, 1>  vs_;
@@ -177,6 +177,7 @@ public:
 
   void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc, bool relative_meas = true);
 
+  // Generalized vectors contain six floating-base entries followed by 12 leg joints in LF, LH, RF, RH order.
   void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
 
   void updateJoints(const std::vector<double>& joint_pos, const std::vector<double>& joint_vel);
