@@ -20,7 +20,10 @@ source install/setup.bash
 
 Estimator reset initializes quaternions to identity before accepting measured
 samples. The core owns its RBDL estimator and passes joint, IMU and contact data
-to it directly. The controller does not need the planner's Pinocchio dependency
+to it directly. The RBDL estimator selects the three inputs for each of the
+four legs using the SRDF leg groups and RBDL generalized-coordinate indices.
+The controller's full model retains the measured arm state for whole-body
+dynamics. The controller does not need the planner's Pinocchio dependency
 closure to build or run.
 
 ## Integration and limits

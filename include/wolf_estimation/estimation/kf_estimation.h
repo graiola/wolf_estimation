@@ -10,6 +10,7 @@
 #include <Eigen/Geometry>
 #include <wolf_controller_utils/eigen_types.h>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -177,7 +178,8 @@ public:
 
   void updateImu(const Eigen::Quaterniond &orientation, const Eigen::Vector3d &angular_vel, const Eigen::Vector3d &linear_acc, bool relative_meas = true);
 
-  // Generalized vectors contain six floating-base entries followed by 12 leg joints in LF, LH, RF, RH order.
+  // Generic callers use the six-base + LF/LH/RF/RH layout. Model-backed
+  // estimators resolve leg coordinates in their generalized joint vectors.
   void updateJoints(const Eigen::VectorXd& joint_pos, const Eigen::VectorXd& joint_vel);
 
   void updateJoints(const std::vector<double>& joint_pos, const std::vector<double>& joint_vel);
@@ -236,6 +238,9 @@ protected:
 
   KalmanFilterEstimator::Ptr estimator_ = nullptr;
 
+  std::array<std::array<int, 3>, 4> leg_joint_indices_{{
+    {{6, 7, 8}}, {{9, 10, 11}}, {{12, 13, 14}}, {{15, 16, 17}},
+  }};
   LegJoints leg_joints_[4];
 
   Eigen::Vector3d initial_rpy_;

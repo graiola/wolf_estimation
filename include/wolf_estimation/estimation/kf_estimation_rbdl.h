@@ -14,8 +14,6 @@
 
 #include <wolf_wbid/core/quadruped_robot_rbdl.h>
 
-#include <array>
-
 namespace wolf_estimation {
 
 class KalmanFilterEstimatorRbdl : public KalmanFilterEstimatorInterface
@@ -33,10 +31,10 @@ private:
 
     virtual void updateBodyKinematics();
     virtual void updateKinematics();
+    void populateLegCoordinates();
 
     wolf_wbid::QuadrupedRobot::Ptr robot_;
     wolf_controller_utils::SRDFParser parser_;
-    std::array<std::vector<std::string>, 4> leg_joint_names_;
     std::string base_link_name_;
 
     Eigen::VectorXd q_;

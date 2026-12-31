@@ -32,4 +32,11 @@ install(TARGETS ${libraries}
 ament_export_dependencies(Eigen3 ${dependencies})
 ament_export_include_directories(include)
 ament_export_libraries(${libraries})
+if(BUILD_TESTING)
+  enable_testing()
+  add_executable(test_estimator_joint_mapping test/joint_mapping.cpp)
+  target_link_libraries(test_estimator_joint_mapping kf_estimation)
+  add_test(NAME estimator_joint_mapping COMMAND test_estimator_joint_mapping)
+endif()
+
 ament_package()

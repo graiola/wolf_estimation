@@ -19,10 +19,22 @@ KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const std::string& urdf, co
   }
 
   const auto& leg_map = parser_.getJointLegNames();
-  for(size_t i = 0; i < leg_joint_names_.size(); ++i) {
-    auto it = leg_map.find(LEG_PREFIX[i]);
-    if(it != leg_map.end()) {
-      leg_joint_names_[i] = it->second;
+  const auto& leg_names = robot_->getLegNames();
+  if (leg_names.size() != leg_joint_indices_.size()) {
+    throw std::invalid_argument("The estimator requires four SRDF leg groups");
+  }
+  for (std::size_t leg = 0; leg < leg_joint_indices_.size(); ++leg) {
+    const auto group = leg_map.find(leg_names[leg]);
+    if (group == leg_map.end() || group->second.size() != leg_joint_indices_[leg].size()) {
+      throw std::invalid_argument("Expected three SRDF joints for " + leg_names[leg]);
+    }
+    for (std::size_t joint = 0; joint < leg_joint_indices_[leg].size(); ++joint) {
+      const auto& name = group->second[joint];
+      const int index = robot_->getJointIndex(name);
+      if (index < FLOATING_BASE_DOFS || index >= robot_->getJointNum()) {
+        throw std::invalid_argument("Invalid estimator coordinate for joint " + name);
+      }
+      leg_joint_indices_[leg][joint] = index;
     }
   }
 
@@ -32,27 +44,23 @@ KalmanFilterEstimatorRbdl::KalmanFilterEstimatorRbdl(const std::string& urdf, co
   v_.resize(robot_->getJointNum());
 }
 
-void KalmanFilterEstimatorRbdl::updateBodyKinematics()
+void KalmanFilterEstimatorRbdl::populateLegCoordinates()
 {
   q_.setZero();
   v_.setZero();
 
-  for (int leg = 0; leg < 4; ++leg) {
-    for (int joint = 0; joint < 3; ++joint) {
-      int idx = -1;
-      if(joint < static_cast<int>(leg_joint_names_[leg].size())) {
-        idx = robot_->getJointIndex(leg_joint_names_[leg][joint]);
-      }
-      if(idx < 0) {
-        idx = 6 + leg * 3 + joint;
-      }
-      if(idx >= 0 && idx < q_.size()) {
-        q_(idx) = leg_joints_[leg].joints_[joint].pos_;
-        v_(idx) = leg_joints_[leg].joints_[joint].vel_;
-      }
+  for (std::size_t leg = 0; leg < leg_joint_indices_.size(); ++leg) {
+    for (std::size_t joint = 0; joint < leg_joint_indices_[leg].size(); ++joint) {
+      const int index = leg_joint_indices_[leg][joint];
+      q_(index) = leg_joints_[leg].joints_[joint].pos_;
+      v_(index) = leg_joints_[leg].joints_[joint].vel_;
     }
   }
+}
 
+void KalmanFilterEstimatorRbdl::updateBodyKinematics()
+{
+  populateLegCoordinates();
   robot_->setJointPosition(q_);
   robot_->setJointVelocity(v_);
   robot_->update();
@@ -69,24 +77,7 @@ void KalmanFilterEstimatorRbdl::updateBodyKinematics()
 
 void KalmanFilterEstimatorRbdl::updateKinematics()
 {
-  q_.setZero();
-  v_.setZero();
-
-  for (int leg = 0; leg < 4; ++leg) {
-    for (int joint = 0; joint < 3; ++joint) {
-      int idx = -1;
-      if(joint < static_cast<int>(leg_joint_names_[leg].size())) {
-        idx = robot_->getJointIndex(leg_joint_names_[leg][joint]);
-      }
-      if(idx < 0) {
-        idx = 6 + leg * 3 + joint;
-      }
-      if(idx >= 0 && idx < q_.size()) {
-        q_(idx) = leg_joints_[leg].joints_[joint].pos_;
-        v_(idx) = leg_joints_[leg].joints_[joint].vel_;
-      }
-    }
-  }
+  populateLegCoordinates();
 
   wolf_controller_utils::quatToRpy(robot_state_.quat_,rpy_);
 

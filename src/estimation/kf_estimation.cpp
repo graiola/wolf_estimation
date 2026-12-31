@@ -360,8 +360,8 @@ void KalmanFilterEstimatorInterface::updateJoints(const Eigen::VectorXd& joint_p
   for(size_t leg = 0; leg < 4; ++leg)
     for (size_t joint = 0; joint < 3; ++joint)
     {
-      leg_joints_[leg].joints_[joint].pos_ = joint_pos(6 + (3 * leg) + joint);
-      leg_joints_[leg].joints_[joint].vel_ = joint_vel(6 + (3 * leg) + joint);
+      leg_joints_[leg].joints_[joint].pos_ = joint_pos(leg_joint_indices_[leg][joint]);
+      leg_joints_[leg].joints_[joint].vel_ = joint_vel(leg_joint_indices_[leg][joint]);
     }
 
   motor_flag_ = true;
@@ -373,8 +373,8 @@ void KalmanFilterEstimatorInterface::updateJoints(const std::vector<double>& joi
   for(size_t leg = 0; leg < 4; ++leg)
     for (size_t joint = 0; joint < 3; ++joint)
     {
-      leg_joints_[leg].joints_[joint].pos_ = joint_pos[6 + (3 * leg) + joint];
-      leg_joints_[leg].joints_[joint].vel_ = joint_vel[6 + (3 * leg) + joint];
+      leg_joints_[leg].joints_[joint].pos_ = joint_pos[leg_joint_indices_[leg][joint]];
+      leg_joints_[leg].joints_[joint].vel_ = joint_vel[leg_joint_indices_[leg][joint]];
     }
 
   motor_flag_ = true;
