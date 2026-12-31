@@ -23,24 +23,14 @@ samples. The core owns its RBDL estimator and passes joint, IMU and contact data
 to it directly. The controller does not need the planner's Pinocchio dependency
 closure to build or run.
 
-## Retired unused interfaces
+## Integration and limits
 
-The ROS 2 modernization removes the ROS 1 lidar/visual adapters, PCL dependency,
-standalone visual-odometry adapter/node, standalone Kalman ROS wrapper, and
-optional Pinocchio Kalman backend. There is no backend-selection CMake option.
-The planner continues to own its separate Pinocchio model.
+The controller constructs `KalmanFilterEstimatorRbdl` directly and owns the
+state-estimation interface for measured joint, IMU, contact and external
+odometry data. The planner uses its own Pinocchio dynamics model. Estimation
+libraries do not own an independent ROS transport or localization node.
 
-Before removal, a consumer search across the coordinated WoLF repositories and
-Tactix C2 found the standalone adapters referenced only within this package.
-`wolf_controller::StateEstimator` constructs `KalmanFilterEstimatorRbdl`
-directly. The unused visual node never initialized its transport, its adapter
-contained unbounded TF waits, and the standalone Kalman wrapper had no input or
-initialization forwarding. Retiring these paths removes nonfunctional APIs and
-their dependency surface without replacing the active controller estimator.
-
-See [wolf-setup](https://github.com/graiola/wolf-setup) for the compiled Docker
-image containing the coordinated controller, planner and descriptions. Its
-entrypoint loads installed packages without a host WoLF installation or runtime
-workspace build. See `wolf_controller`'s native lifecycle and model-backed tests
-for the coordinated controller path. External odometry is consumed by that controller's
-existing state-estimation interface; no removed adapter is required.
+Use the [WoLF Docker setup](https://github.com/graiola/wolf-setup) for the
+coordinated installed packages. The [controller lifecycle reference](https://github.com/graiola/wolf_controller/blob/master/docs/runtime_lifecycle.md)
+describes the model-backed tests and input validity checks. The estimation build
+alone does not establish physical-state accuracy or walking stability.
